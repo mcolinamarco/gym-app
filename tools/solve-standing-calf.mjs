@@ -2,7 +2,8 @@
 // For 21 points through the rep it: poses the body from the measured keys (E3 Rehab video), keeps the ball of the
 // stance foot fixed, rests the sole on the plate (no part inside it), solves forward lean at the ankle and stance-hip
 // adduction so the centre of mass (dumbbell = 28% of body weight) sits over the middle of the contact patch, then
-// solves the right arm so the palm stays flat on the same spot of the wall. Writes src/exercises/standing-calf-raise/table.js.
+// solves the right arm so the palm stays flat on the same spot of the wall, arm out to the side with the fingers up and
+// little forearm twist (the rig has no twist bones, so a big forearm twist shows as a twisted elbow). Writes src/exercises/standing-calf-raise/table.js.
 import * as THREE from 'three';
 import fs from 'fs';
 import { Rig, decode } from '../src/core/rig.js';
@@ -52,7 +53,7 @@ function balance(P) {
 }
 const lerp = (a, b, u) => a + (b - a) * u;
 function keysAt(p) { const o = { ...FREE }; for (const k in KEYS.top) o[k] = lerp(KEYS.top[k], KEYS.bottom[k], p); return o; }
-const armArr = (pose, a) => a ? { ...pose, upperarmR: { x: a[0], z: a[1], tw: a[2] }, forearmR: { x: a[0] + a[3], z: a[1], tw: a[4] }, handR: { x: a[0] + a[3] + a[5], z: a[1] + a[6] } } : pose;
+const armArr = (pose, a) => a ? { ...pose, upperarmR: { x: a[0], z: a[1], tw: a[2] }, forearmR: { x: a[0] + a[3], z: a[1], tw: a[4] }, handR: { x: a[0] + a[3] + a[5], z: a[1] + a[6], tw: a[7] || 0 } } : pose;
 function solveBody(p, arm) {
   const k = keysAt(p); let lean = 0, add = 0; const scr0 = scr, scr1 = o => armArr(scr0(o), arm);
   for (let outer = 0; outer < 4; outer++) {
@@ -90,9 +91,10 @@ function palm() {
 const TIPS = ['f13R', 'f23R', 'f33R', 'f43R'].map(n => [rig.bi[n], rig.T[rig.bi[n]].clone().sub(rig.H[rig.bi[n]])]);
 const tips = () => TIPS.map(([i, o]) => rig.bones[i].localToWorld(o.clone()));
 const el = new THREE.Vector3(), wr = new THREE.Vector3();
-const AP = ['ux', 'uz', 'utw', 'fx', 'ftw', 'hx', 'hz'];
+const FTW = +(process.env.FTW || 0.3), HX = +(process.env.HX || 1.4), UTW = +(process.env.UTW || 1.0);
+const AP = ['ux', 'uz', 'utw', 'fx', 'ftw', 'hx', 'hz', 'htw'];
 function withArm(pose, a) {
-  return { ...pose, upperarmR: { x: a.ux, z: a.uz, tw: a.utw }, forearmR: { x: a.ux + a.fx, z: a.uz, tw: a.ftw }, handR: { x: a.ux + a.fx + a.hx, z: a.uz + a.hz } };
+  return { ...pose, upperarmR: { x: a.ux, z: a.uz, tw: a.utw }, forearmR: { x: a.ux + a.fx, z: a.uz, tw: a.ftw }, handR: { x: a.ux + a.fx + a.hx, z: a.uz + a.hz, tw: a.htw } };
 }
 function applyAt(fr, a) { rig.apply(withArm(fr.pose, a), CURL, GRIP); rig.root.position.fromArray(fr.root); rig.root.updateMatrixWorld(true); }
 function cost(fr, a, target, nT, fdT, prev, mode = 1) {
@@ -107,7 +109,7 @@ function cost(fr, a, target, nT, fdT, prev, mode = 1) {
   // joint ranges (right arm): shoulder no further across the body than neutral, rotation and forearm twist within
   // about +/-70° and +/-90°, wrist within normal flexion/extension and deviation
   const out = (v, lo, hi) => v < lo ? (lo - v) ** 2 : v > hi ? (v - hi) ** 2 : 0;
-  c += 200 * (out(a.uz, -1.2, 0.0) + out(a.utw, -1.5, 1.2) + out(a.ftw, -1.65, 1.65) + out(a.hx, -1.0, 0.8) + out(a.hz, -0.4, 0.4) + out(a.ux, -1.6, 0.2));
+  c += 200 * (out(a.uz, -1.2, 0.0) + out(a.utw, -UTW, 1.2) + out(a.ftw, -FTW, FTW) + out(a.htw, -FTW, FTW) + out(a.hx, -HX, HX) + out(a.hz, -HX, HX) + out(a.ux, -1.6, 0.2));
   if (prev) c += 0.3 * AP.reduce((t, k, i) => t + (a[k] - prev[i]) ** 2, 0); // smooth from frame to frame
   return c;
 }
@@ -127,16 +129,16 @@ function nm(f, x0, step = 0.15, iters = 600) {
 const toA = x => Object.fromEntries(AP.map((k, i) => [k, x[i]]));
 // target: from the video the palm is ~52 cm ahead of the shoulder and ~31 cm below it at the top (judgement: wall 20 cm
 // outside the right shoulder; distances scaled so the arm is nearly straight at the top, as in the video)
-const nT = new THREE.Vector3(-1, 0, 0), fdT = new THREE.Vector3(0, -0.45, 1).normalize();
+const nT = new THREE.Vector3(-1, 0, 0), fdT = new THREE.Vector3(0, +(process.env.FDY ?? 1), 1).normalize();
 const sh = new THREE.Vector3(); rig.apply(frames[0].pose, CURL, GRIP); rig.root.position.fromArray(frames[0].root); rig.root.updateMatrixWorld(true);
 rig.bones[rig.bi.upperarmR].getWorldPosition(sh);
-const LAT = +(process.env.LAT || 0.26), REACH = +(process.env.REACH || 0.66);
+const LAT = +(process.env.LAT || 0.46), REACH = +(process.env.REACH || 0.6);
 const dir = new THREE.Vector3(0, -31, 52).normalize();
 const fwd = Math.sqrt(REACH * REACH - LAT * LAT);
 const target = new THREE.Vector3(sh.x - LAT, sh.y + dir.y * fwd, sh.z + dir.z * fwd);
 let x = null, bf = 1e9;
-for (const utw of [-1.3, -0.6, 0, 0.8]) for (const ftw of [-1.2, 0, 1.2]) for (const uz of [-0.6, -0.2]) {
-  const r = nm(v => cost(frames[0], toA(v), target, nT, fdT, null, 0), [-1.0, uz, utw, -0.2, ftw, 0, 0], 0.3, 1500); if (r.f < bf) { bf = r.f; x = r.x; } }
+for (const utw of [-1.5, -1.0, -0.4, 0.4]) for (const ftw of [-0.5, 0, 0.5]) for (const uz of [-0.6, -0.2]) {
+  const r = nm(v => cost(frames[0], toA(v), target, nT, fdT, null, 0), [-1.0, uz, utw, -0.2, ftw, 0, 0, ftw], 0.3, 2000); if (r.f < bf) { bf = r.f; x = r.x; } }
 console.log('arm start', x.map(v => v.toFixed(2)).join(' '), bf.toFixed(4));
 const x0 = x.slice(); let ARM = [];
 for (let pass = 0; pass < 2; pass++) { if (pass) { buildFrames(ARM); x = ARM[0].slice(); ARM = []; }
@@ -151,9 +153,14 @@ const handIdx = []; for (let i = 0; i < nv; i++) if (/^(handR|f\d\dR)$/.test(rig
 const handMinX = a => { applyAt(frames[cur], toA(a)); const P = rig.skinned(); let m = 9; for (const i of handIdx) m = Math.min(m, P[i * 3]); return m; };
 let cur = 0; const mins = ARM.map((a, s) => { cur = s; return handMinX(a); }).sort((a, b) => a - b);
 const wx = mins[Math.floor(N / 2)] - 0.0005;
-for (let s = 0; s < N; s++) { cur = s; let lo = -0.08, hi = 0.08; const a0 = ARM[s].slice();
-  for (let it = 0; it < 14; it++) { const m = (lo + hi) / 2, a = a0.slice(); a[1] += m; if (handMinX(a) < wx + 0.0005) lo = m; else hi = m; }
-  ARM[s][1] = +(a0[1] + (lo + hi) / 2).toFixed(4); }
+let pm = 0;
+for (let s = 0; s < N; s++) { cur = s; const a0 = ARM[s].slice(); let best = null;
+  // small search over shoulder abduction for the change that puts the fingertips ~1 mm off the wall, staying close
+  // to the previous frame's change so the in-between poses stay on the wall too
+  for (let m = -0.06; m <= 0.0601; m += 0.002) { const a = a0.slice(); a[1] += m;
+    const g = handMinX(a) - wx, sc = Math.abs(g - 0.0011) * 1000 + 20 * Math.abs(m - pm); if (g >= 0.0006 && (!best || sc < best.sc)) best = { sc, a, g, m }; }
+  if (best) { ARM[s] = best.a.map(v => +v.toFixed(4)); pm = best.m; }
+  if (process.env.DBG) console.log('fit', s, best ? (best.g * 1000).toFixed(1) + ' ' + best.m.toFixed(3) : 'none'); }
 const out = { curl: CURL, plateZ: plate.z, plateX: plate.x, wallX: +wx.toFixed(4), wallZ: +target.z.toFixed(3), handTarget: target.toArray().map(v => +v.toFixed(4)),
   frames: frames.map((f, s) => ({ pose: withArm(f.pose, toA(ARM[s])), root: f.root })) };
 const r5 = (k, v) => typeof v === 'number' ? +v.toFixed(5) : v;
