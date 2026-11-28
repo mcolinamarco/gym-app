@@ -3,16 +3,18 @@
 // shoulder joints, hands closed on the handles (60 cm apart, handle axis fore-aft, palms in),
 // and the centre of mass of body + bar over the mid-foot. Knee and trunk angles follow the curve
 // measured from Alan Thrall's video; at the bottom the plates rest on the floor (handles 225 mm high).
-// Usage: node tools/solve-trap-bar.mjs   (env: LOAD = bar mass / body mass, MF = mid-foot ahead of ankle)
+// Usage: node tools/solve-trap-bar-grip.mjs, then node tools/solve-trap-bar.mjs   (env: LOAD = bar mass / body mass, MF = mid-foot ahead of ankle)
 import * as THREE from 'three';
 import fs from 'fs';
 import { Rig, decode } from '../src/core/rig.js';
 import { TRAP } from '../src/core/props-trapbar.js';
+import { applyGripWrap, gripMarker } from '../src/core/grip-wrap.js';
+import { GRIPWRAP } from '../src/exercises/trap-bar-deadlift/grip.js';
 const { META, BODY } = await import('../src/core/body_c.js');
 const rig = new Rig(META, decode(META, BODY));
 const GR = { L: true, R: true }, CURL = 0.55, d2r = Math.PI / 180, r2d = 180 / Math.PI;
 const E = (k, d) => process.env[k] !== undefined ? +process.env[k] : d;
-const LOAD = E('LOAD', 1.2), MF = E('MF', 0.05), ABMIN = E('ABMIN', 20.5), ABTOP = E('ABTOP', 19), GX = TRAP.gx, BAR_LOW = TRAP.plateR;
+const LOAD = E('LOAD', 1.2), MF = E('MF', 0.05), ABMIN = E('ABMIN', 20.5), ABTOP = E('ABTOP', 19), GX = TRAP.gx, BAR_LOW = TRAP.plateR + 0.0003;
 const nv = rig.d.nv, Hb = n => rig.H[rig.bi[n]];
 const W = n => { const v = new THREE.Vector3(); rig.bones[rig.bi[n]].getWorldPosition(v); return v; };
 const k = { L: 1, R: -1 };
@@ -27,20 +29,15 @@ const wA = new Float32Array(nv); let wS = 0;
   const ab = [B[b*3]-B[a*3], B[b*3+1]-B[a*3+1], B[b*3+2]-B[a*3+2]], ac = [B[c*3]-B[a*3], B[c*3+1]-B[a*3+1], B[c*3+2]-B[a*3+2]];
   const ar = Math.hypot(ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0]) / 6; wA[a] += ar; wA[b] += ar; wA[c] += ar; wS += 3 * ar; } }
 
-// grip centre in each closed hand (same placement as the barbell grip in the seated calf raise)
-const grip = {};
-for (const s of ['L', 'R']) {
-  const hand = Hb('hand' + s), kn = Hb('f31' + s), pn = rig.palmNormal(s), ax = Hb('f51' + s).clone().sub(Hb('f21' + s)).normalize();
-  const dir = kn.clone().sub(hand).normalize(), side = new THREE.Vector3().crossVectors(ax, pn).normalize();
-  const o = new THREE.Object3D(); o.position.copy(hand.clone().lerp(kn, 0.95).add(pn.clone().multiplyScalar(0.0335)).add(dir.multiplyScalar(0.015)).add(side.multiplyScalar(k[s] * -0.005))).sub(hand);
-  o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, pn, new THREE.Vector3().crossVectors(ax, pn).normalize()));
-  rig.bones[rig.bi['hand' + s]].add(o); grip[s] = o;
-}
+// grip: fingers closed round the handle (tools/solve-trap-bar-grip.mjs); the marker sits on the handle axis in each hand
+const apply0 = rig.apply.bind(rig);
+rig.apply = (pose, curl, grip) => { apply0(pose, curl, grip); for (const s of ['L', 'R']) applyGripWrap(rig, s, GRIPWRAP[s]); };
+const grip = { L: gripMarker(rig, 'L', GRIPWRAP.L), R: gripMarker(rig, 'R', GRIPWRAP.R) };
 
 // feet: left ankle fixed here; floor at y = 0 (feet flat in every frame, so ground is constant)
 rig.apply({}, CURL, GR); const footRef = W('footL');
 let P = rig.skinned(); let my = 1e9; for (let i = 1; i < P.length; i += 3) my = Math.min(my, P[i]);
-const ground = -my;
+const ground = -my + 0.0005;   // half a millimetre up: the soles roll a little between keyframes
 function place(pose) { rig.apply(pose, CURL, GR); const f = W('footL'); rig.root.position.set(footRef.x - f.x, footRef.y - f.y + ground, footRef.z - f.z); rig.root.updateMatrixWorld(true); return rig.root.position.clone(); }
 
 function nelder(f, x0, step, iters) {
@@ -77,7 +74,7 @@ function solveArms(pose, T, prev) {
   for (const s of ['L', 'R']) {
     const f = x => { setArm(pose, s, x, T); rig.apply(pose, CURL, GR); const t = armTerms(s);
       let c = 1e4 * (t.g.z - t.sh.z) ** 2 + 1e4 * (Math.abs(t.g.x) - GX) ** 2;
-      c += 3 * (1 - Math.abs(t.ax.z)) + 1 * (1 - t.pn.dot(new THREE.Vector3(-k[s], 0, 0)));
+      c += 400 * (1 - t.ax.z ** 2) + 1 * (1 - t.pn.dot(new THREE.Vector3(-k[s], 0, 0)));   // handle axis along the handle (the fingers wrap it, so even 2° tilts them into it)
       c += 0.8 * (x[4] ** 2 + x[5] ** 2) + 0.2 * x[3] ** 2;
       if (t.elbow > 10) c += 0.01 * (t.elbow - 10) ** 2;      // arms long: elbows nearly straight
       if (x[2] > 0.2) c += 50 * (x[2] - 0.2) ** 2;             // no elbow hyperextension past straight

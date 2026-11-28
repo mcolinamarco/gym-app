@@ -8,6 +8,8 @@ import { Rig, decode } from '../src/core/rig.js';
 import { BENCH, insideDB } from '../src/core/props.js';
 import { BAR, insideBar } from '../src/core/props-barbell.js';
 import { TRAP, insideTrapBar } from '../src/core/props-trapbar.js';
+import { gripMarker } from '../src/core/grip-wrap.js';
+import { GRIPWRAP } from '../src/exercises/trap-bar-deadlift/grip.js';
 import { check } from './qa.mjs';
 const { EXERCISES } = await import('../src/exercises/index.js');
 const { META, BODY } = await import('../src/core/body_c.js');
@@ -103,7 +105,11 @@ for (const entry of EXERCISES) {
   if (inst.bench) inst.benchZ0 = inst.bench.children[0].position.z + BENCH.len / 2; // front edge of the pad
   const W = areaWeights(rig), kind = ex.id.startsWith('split-squat') ? 'split-squat' : ex.id;
   const ctx = {};
-  if (kind === 'seated-calf-raise' || kind === 'trap-bar-deadlift') { // grip centre in each hand, as in the calf solver check
+  if (kind === 'trap-bar-deadlift') { // handle axis in each closed hand, as in the trap bar solver
+    ctx.hand = new Uint8Array(rig.d.nv); for (let i = 0; i < rig.d.nv; i++) if (/^(hand|f\d\d)[LR]$/.test(rig.names[rig.dom[i]])) ctx.hand[i] = 1;
+    ctx.grip = { L: gripMarker(rig, 'L', GRIPWRAP.L), R: gripMarker(rig, 'R', GRIPWRAP.R) };
+  }
+  if (kind === 'seated-calf-raise') { // grip centre in each hand, as in the calf solver check
     ctx.hand = new Uint8Array(rig.d.nv); for (let i = 0; i < rig.d.nv; i++) if (/^(hand|f\d\d)[LR]$/.test(rig.names[rig.dom[i]])) ctx.hand[i] = 1;
     ctx.grip = {}; for (const s of ['L', 'R']) { const H = n => rig.H[rig.bi[n]]; const pn = rig.palmNormal(s), ax = H('f51' + s).clone().sub(H('f21' + s)).normalize(), dir = H('f31' + s).clone().sub(H('hand' + s)).normalize(), sd = new THREE.Vector3().crossVectors(ax, pn).normalize(); const o = new THREE.Object3D(); o.position.copy(H('hand' + s).clone().lerp(H('f31' + s), 0.95).add(pn.clone().multiplyScalar(0.0335)).add(dir.multiplyScalar(0.015)).add(sd.multiplyScalar(s === 'L' ? -0.005 : 0.005))).sub(H('hand' + s)); rig.bones[rig.bi['hand' + s]].add(o); ctx.grip[s] = o; }
   }
