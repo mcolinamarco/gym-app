@@ -18,7 +18,7 @@ export default {
   // knee straight: gastrocnemius and soleus both work (E3 Rehab); only the standing leg
   weights: { gastmL: 1, gastlL: 1, solL: .8 },
   curl: SCR.curl, grip: GRIP, length: repLength(TEMPO), tempo: TEMPO,
-  camera: { pos: [3.0, 1.2, 2.4], target: [0, 0.75, 0.05], minDistance: 0.8, orbit: { r: 3.6, y: 1.0, cz: 0.05 } },
+  camera: { pos: [3.6, 1.4, 3.0], target: [0, 0.88, 0.1], minDistance: 0.8, orbit: { r: 4.4, y: 1.1, cz: 0.1 } },
   load: 'Dumbbell in the left hand',
   prepareRig: addSoleus,
   create(rig, material) {
