@@ -10,6 +10,7 @@ import fs from 'fs';
 import { Rig, decode } from '../src/core/rig.js';
 import { BAR } from '../src/core/props-barbell.js';
 import { rdl, paramsAt, GRIP, CURL, LOAD } from '../src/exercises/romanian-deadlift/poses.js';
+import { barGripMarker } from '../src/core/grip.js';
 const { META, BODY } = await import('../src/core/body_c.js');
 const rig = new Rig(META, decode(META, BODY));
 const E = (k, d) => process.env[k] !== undefined ? +process.env[k] : d;
@@ -30,15 +31,9 @@ for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = 
 const segMass = { trunk: .4346, headneck: .0694, upperarm: .0271, forearm: .0162, hand: .0061, thigh: .1416, shin: .0433, foot: .0137 };
 const segArea = {}; const vseg = []; for (let i = 0; i < nv; i++) { const n = rig.names[rig.dom[i]], sg = segOf(n) + (/[LR]$/.test(n) ? n.slice(-1) : ''); vseg.push(sg); segArea[sg] = (segArea[sg] || 0) + area[i]; }
 const wA = new Float32Array(nv); let wS = 0; for (let i = 0; i < nv; i++) { const base = vseg[i].replace(/[LR]$/, ''); wA[i] = segMass[base] * area[i] / segArea[vseg[i]]; wS += wA[i]; }
-// grip markers: same placement as the seated calf raise bar grip (fitted so the 28 mm shaft sits in the closed fist)
+// grip markers: bar centre inside the hand shaped by BAR_GRIP (src/core/grip.js)
 const grip = {}, k = { L: 1, R: -1 };
-for (const s of ['L', 'R']) {
-  const hand = Hb('hand' + s), kn = Hb('f31' + s), pn = rig.palmNormal(s), ax = Hb('f51' + s).clone().sub(Hb('f21' + s)).normalize();
-  const dir = kn.clone().sub(hand).normalize(), side = new THREE.Vector3().crossVectors(ax, pn).normalize();
-  const o = new THREE.Object3D(); o.position.copy(hand.clone().lerp(kn, 0.95).add(pn.clone().multiplyScalar(0.0335)).add(dir.multiplyScalar(0.015)).add(side.multiplyScalar(-k[s] * 0.005))).sub(hand);
-  o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, pn, new THREE.Vector3().crossVectors(ax, pn).normalize()));
-  rig.bones[rig.bi['hand' + s]].add(o); grip[s] = o;
-}
+for (const s of ['L', 'R']) grip[s] = barGripMarker(rig, s);
 // floor and planted feet: reference = feet at the top of the rep
 rig.apply(rdl(paramsAt(0)), CURL, GRIP); let P = rig.skinned(); let my = 1e9; for (const i of foot) my = Math.min(my, P[i * 3 + 1]);
 const FOOT0 = W('footL'), GROUND = -my, ANKLEZ = FOOT0.z;

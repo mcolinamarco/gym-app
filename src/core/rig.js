@@ -104,7 +104,8 @@ export class Rig {
     return ax;
   }
   // pose: { bone: {x, z, tw} } angles in radians about neutral world axes (x = flex/extend, z = side, tw = along the bone)
-  // plus pose.curl (0..1) for relaxed fingers
+  // plus pose.curl (0..1) for relaxed fingers. grip[s]: true = closed fist (default angles), or an object
+  // { ga: [knuckle, middle, end] finger curl, th: [swing, middle, end, base flex] thumb, gf: { 2..5: ga } per finger } to shape the hand around a bar.
   apply(pose = {}, curl = 0.55, grip = {}) {
     const Q = THREE.Quaternion, N = this.neutral, X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
     const worldR = {};
@@ -122,7 +123,7 @@ export class Rig {
       const G = grip[s];
       for (let f = 2; f <= 5; f++) {
         const ax = this.fingerAxis(s, f).applyQuaternion(N['hand' + s]);
-        if (G) { const ga = [1.2, 1.35, 0.75]; for (let j = 1; j <= 3; j++) worldR[`f${f}${j}${s}`] = new Q().setFromAxisAngle(ax, ga[j - 1]); continue; }
+        if (G) { const ga = (G.gf && G.gf[f]) || G.ga || [1.2, 1.35, 0.75]; for (let j = 1; j <= 3; j++) worldR[`f${f}${j}${s}`] = new Q().setFromAxisAngle(ax, ga[j - 1]); continue; }
         const fd = this.restDir(`f${f}1${s}`).applyQuaternion(N['hand' + s]);
         let sp = spread[f]; if (fd.clone().applyAxisAngle(pn, 0.05).angleTo(mid) > fd.angleTo(mid)) sp = -sp;
         for (let j = 1; j <= 3; j++) {
@@ -134,11 +135,11 @@ export class Rig {
       // thumb: swing it in toward the index finger (about the palm normal), then a light curl
       const th = this.H[this.bi['f11' + s]], tt = this.T[this.bi['f13' + s]], i2 = this.H[this.bi['f21' + s]];
       const tdir = tt.clone().sub(th).applyQuaternion(N['hand' + s]), toI = i2.clone().sub(th).applyQuaternion(N['hand' + s]);
-      let add = G ? 0.85 : 0.5; if (tdir.clone().applyAxisAngle(pn, 0.2).angleTo(toI) > tdir.angleTo(toI)) add = -add;
+      let add = G ? (G.th ? G.th[0] : 0.85) : 0.5; if (tdir.clone().applyAxisAngle(pn, 0.2).angleTo(toI) > tdir.angleTo(toI)) add = -add;
       const tax = this.fingerAxis(s, 1).applyQuaternion(N['hand' + s]);
-      worldR['f11' + s] = new Q().setFromAxisAngle(pn, add).multiply(new Q().setFromAxisAngle(tax, 0.25));
-      worldR['f12' + s] = new Q().setFromAxisAngle(tax, G ? 0.55 : 0.12 * curl * 1.5);
-      worldR['f13' + s] = new Q().setFromAxisAngle(tax, G ? 0.6 : 0.18 * curl * 1.5);
+      worldR['f11' + s] = new Q().setFromAxisAngle(pn, add).multiply(new Q().setFromAxisAngle(tax, G && G.th && G.th[3] != null ? G.th[3] : 0.25));
+      worldR['f12' + s] = new Q().setFromAxisAngle(tax, G ? (G.th ? G.th[1] : 0.55) : 0.12 * curl * 1.5);
+      worldR['f13' + s] = new Q().setFromAxisAngle(tax, G ? (G.th ? G.th[2] : 0.6) : 0.18 * curl * 1.5);
     }
     this.names.forEach((n, i) => {
       const p = this.parent[i];
