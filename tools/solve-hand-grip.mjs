@@ -65,14 +65,14 @@ function fit(ref, r, cu, tilt) {
   let cv = -1;
   for (const i of grp.hand) { const p = L3(i); const d0 = sub(p, [cu, 0, 0]); const along = dot(d0, ax); const q = sub(d0, ax.map(x => x * along));
     if (Math.abs(q[0]) < r) cv = Math.max(cv, p[2] + Math.sqrt(r * r - q[0] * q[0])); }
-  const c = [cu, 0, cv + 0.0003];
+  const c = [cu, 0, cv + 0.0005];
   const pen = (names) => { let m = 1e9; for (const g of names) for (const i of grp[g]) m = Math.min(m, dAx(L3(i), c) - r); return m; };
   // 2) fingers: bisection on k per finger (independent chains)
   const lo = { 2: 0.2, 3: 0.2, 4: 0.2, 5: 0.2 }, hi = { 2: 2.2, 3: 2.2, 4: 2.2, 5: 2.2 };
   for (let it = 0; it < 12; it++) {
     const k = { 1: 1 }; for (const f of [2, 3, 4, 5]) k[f] = (lo[f] + hi[f]) / 2;
     skinHand(gripFromRef(rig, s, ref.joints, k));
-    for (const f of [2, 3, 4, 5]) { if (pen([`f${f}1`, `f${f}2`, `f${f}3`]) < -0.0003) hi[f] = k[f]; else lo[f] = k[f]; }
+    for (const f of [2, 3, 4, 5]) { if (pen([`f${f}1`, `f${f}2`, `f${f}3`]) < 0.0002) hi[f] = k[f]; else lo[f] = k[f]; }
   }
   const k = { 1: 1 }; for (const f of [2, 3, 4, 5]) k[f] = lo[f];
   // 3) thumb: turn about the bar axis until it touches the bar or the fingers, then bend
@@ -84,11 +84,11 @@ function fit(ref, r, cu, tilt) {
   const tipD = () => { const J2 = joints(); return segDist(J2.f13[1], J2.f22[0], J2.f22[1]); };
   let sgn = 1; { skinHand(gripFromRef(rig, s, ref.joints, k, [ax, 0.1])); const a = tipD(); skinHand(gripFromRef(rig, s, ref.joints, k, [ax, -0.1])); sgn = tipD() < a ? -1 : 1; }
   let tl = -0.6, th = 0.9;
-  skinHand(gripFromRef(rig, s, ref.joints, k, [ax, 0])); if (thumbHit() < -0.0003) { th = 0; } else tl = 0;
-  for (let it = 0; it < 12; it++) { const m = (tl + th) / 2; skinHand(gripFromRef(rig, s, ref.joints, k, [ax, sgn * m])); if (thumbHit() < -0.0003) th = m; else tl = m; }
+  skinHand(gripFromRef(rig, s, ref.joints, k, [ax, 0])); if (thumbHit() < 0.0002) { th = 0; } else tl = 0;
+  for (let it = 0; it < 12; it++) { const m = (tl + th) / 2; skinHand(gripFromRef(rig, s, ref.joints, k, [ax, sgn * m])); if (thumbHit() < 0.0002) th = m; else tl = m; }
   const turn = sgn * tl;
   let bl = 0.3, bh = 2.2;
-  for (let it = 0; it < 12; it++) { const m = (bl + bh) / 2; skinHand(gripFromRef(rig, s, ref.joints, { ...k, 1: m }, [ax, turn])); if (thumbHit() < -0.0003) bh = m; else bl = m; }
+  for (let it = 0; it < 12; it++) { const m = (bl + bh) / 2; skinHand(gripFromRef(rig, s, ref.joints, { ...k, 1: m }, [ax, turn])); if (thumbHit() < 0.0002) bh = m; else bl = m; }
   k[1] = Math.min(bl, 1.6);
   const q = gripFromRef(rig, s, ref.joints, k, [ax, turn]); skinHand(q);
   const near = {}; for (const g in grp) near[g] = +((pen([g])) * 1000).toFixed(1);
