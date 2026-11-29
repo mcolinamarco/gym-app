@@ -100,7 +100,7 @@ let failed = 0;
 for (const entry of EXERCISES) {
   if (only && entry.id !== only) continue;
   const ex = (await entry.load()).default;
-  const rig = new Rig(META, decode(META, BODY)); if (ex.prepareRig) ex.prepareRig(rig);
+  const rig = new Rig(META, decode(META, BODY), { legacyHands: !!ex.legacyHands }); if (ex.prepareRig) ex.prepareRig(rig);
   const inst = ex.create(rig, mat);
   if (inst.bench) inst.benchZ0 = inst.bench.children[0].position.z + BENCH.len / 2; // front edge of the pad
   const W = areaWeights(rig), kind = ex.id.startsWith('split-squat') ? 'split-squat' : ex.id;
