@@ -98,7 +98,10 @@ function fit(ref, r, cu, tilt) {
 
 function solve(ref, r) {
   let best = null;
-  for (let cu = 0.080; cu <= 0.1401; cu += 0.005) for (let tilt = -0.6; tilt <= 0.301; tilt += 0.1) {
+  // tilt of the bar across the palm (little-finger end toward the wrist): at most 17 deg. The measured grasps tilt
+  // their objects 23-46 deg, but they had free wrists; a hanging bar at that tilt would need the wrist bent
+  // toward the thumb past its normal range (about 20 deg), so the bar stays near the knuckle line (judgement).
+  for (let cu = 0.080; cu <= 0.1401; cu += 0.005) for (let tilt = -0.3; tilt <= 0.001; tilt += 0.05) {
     const R = fit(ref, r, cu, tilt); if (!best || R.dev < best.dev) best = { ...R, cu, tilt };
   }
   return best;
