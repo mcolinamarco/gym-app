@@ -98,8 +98,8 @@ function wristAngles(q) {
   const along = h.dot(fdir), pn = h.dot(n), pa = h.dot(a);
   return { flex: Math.max(0, Math.atan2(pn, along)), ext: Math.max(0, Math.atan2(-pn, along)), dev: Math.atan2(pa, along) };
 }
-const FTW = +(process.env.FTW || 0.3), HX = +(process.env.HX || 1.4), UTW = +(process.env.UTW || 1.0);
-const UXM = +(process.env.UXM || 0.5), HTW = +(process.env.HTW || 0.05);
+const FTW = +(process.env.FTW || 0.02), HX = +(process.env.HX || 1.4), UTW = +(process.env.UTW || 1.0);
+const UXM = +(process.env.UXM || 0.5), HTW = +(process.env.HTW || 0.02);
 const AP = ['ux', 'uz', 'utw', 'fx', 'ftw', 'hx', 'hz', 'htw'];
 function withArm(pose, a) {
   return { ...pose, upperarmR: { x: a.ux, z: a.uz, tw: a.utw }, forearmR: { x: a.ux + a.fx, z: a.uz, tw: a.ftw }, handR: { x: a.ux + a.fx + a.hx, z: a.uz + a.hz, tw: a.htw } };
@@ -161,16 +161,41 @@ for (let s = 0; s < N; s++) {
 // fingertips just touch it (0.5 mm), never pass it
 const handIdx = []; for (let i = 0; i < nv; i++) if (/^(handR|f\d\dR)$/.test(rig.names[rig.dom[i]])) handIdx.push(i);
 const handMinX = a => { applyAt(frames[cur], toA(a)); const P = rig.skinned(); let m = 9; for (const i of handIdx) m = Math.min(m, P[i * 3]); return m; };
+// smooth path: fit every arm angle with a cubic over the rep so the arm moves in one smooth curve, not frame-by-frame jitter
+function polyFit(ys, deg = 3) {
+  const n = ys.length, X = ys.map((_, i) => { const t = i / (n - 1); return Array.from({ length: deg + 1 }, (_, k) => t ** k); });
+  const A = Array.from({ length: deg + 1 }, (_, r) => Array.from({ length: deg + 1 }, (_, c) => X.reduce((t, x) => t + x[r] * x[c], 0)));
+  const b = Array.from({ length: deg + 1 }, (_, r) => X.reduce((t, x, i) => t + x[r] * ys[i], 0));
+  for (let i = 0; i <= deg; i++) { for (let j = i + 1; j <= deg; j++) { const f = A[j][i] / A[i][i]; for (let k = i; k <= deg; k++) A[j][k] -= f * A[i][k]; b[j] -= f * b[i]; } }
+  const c = Array(deg + 1).fill(0); for (let i = deg; i >= 0; i--) { let v = b[i]; for (let k = i + 1; k <= deg; k++) v -= A[i][k] * c[k]; c[i] = v / A[i][i]; }
+  return X.map(x => x.reduce((t, v, k) => t + v * c[k], 0));
+}
+const SM = +(process.env.SM ?? 3);
+if (SM) for (let k = 0; k < AP.length; k++) { const f = polyFit(ARM.map(a => a[k]), SM); ARM.forEach((a, s) => { a[k] = f[s]; }); }
 let cur = 0; const mins = ARM.map((a, s) => { cur = s; return handMinX(a); }).sort((a, b) => a - b);
 const wx = mins[Math.floor(N / 2)] - 0.0005;
-let pm = 0;
+let pm = 0; const MS = Array(N).fill(0);
 for (let s = 0; s < N; s++) { cur = s; const a0 = ARM[s].slice(); let best = null;
   // small search over shoulder abduction for the change that puts the fingertips ~1 mm off the wall, staying close
   // to the previous frame's change so the in-between poses stay on the wall too
   for (let m = -0.06; m <= 0.0601; m += 0.002) { const a = a0.slice(); a[1] += m;
     const g = handMinX(a) - wx, sc = Math.abs(g - 0.0011) * 1000 + 20 * Math.abs(m - pm); if (g >= 0.0006 && (!best || sc < best.sc)) best = { sc, a, g, m }; }
-  if (best) { ARM[s] = best.a.map(v => +v.toFixed(4)); pm = best.m; }
+  if (best) { MS[s] = best.m; pm = best.m; }
   if (process.env.DBG) console.log('fit', s, best ? (best.g * 1000).toFixed(1) + ' ' + best.m.toFixed(3) : 'none'); }
+// the per-frame abduction nudge, smoothed the same way, then checked: fingertips never through the wall
+const MF = SM ? polyFit(MS, SM) : MS; let lift = 0;
+// where the smooth curve would bring the fingertips onto the wall, lift with a soft bump (spread over ~±4 frames) so it stays smooth
+const gapAt = (s, m) => { cur = s; const a = ARM[s].slice(); a[1] += m; return handMinX(a) - wx; };
+for (let it = 0; it < 60; it++) {
+  const d = MF.map((m, s) => { const g = gapAt(s, m); if (g >= 0.0007 && g <= 0.0028) return 0; const dg = (gapAt(s, m + 0.004) - g) / 0.004; return Math.abs(dg) > 1e-4 ? (0.0012 - g) / dg : 0; });
+  if (d.every(v => v === 0)) break;
+  const bump = MF.map((_, s) => d.reduce((b, v, j) => { const w = v * Math.exp(-((s - j) ** 2) / (2 * 3 * 3)); return Math.abs(w) > Math.abs(b) ? w : b; }, 0));
+  for (let s = 0; s < N; s++) MF[s] += bump[s];
+}
+console.log('fingertip gap mm', MF.map((m, s) => (gapAt(s, m) * 1000).toFixed(1)).join(' '));
+for (let s = 0; s < N; s++) { cur = s; const a = ARM[s].slice(); a[1] += MF[s]; const g = handMinX(a) - wx; if (g < 0.0004) lift = Math.max(lift, 0.0004 - g); }
+for (let s = 0; s < N; s++) { const a = ARM[s].slice(); a[1] += MF[s]; ARM[s] = a.map(v => +v.toFixed(4)); }
+if (lift) console.log('warning: smoothed hand would touch the wall by', (lift * 1000).toFixed(2), 'mm');
 const out = { curl: CURL, plateZ: plate.z, plateX: plate.x, wallX: +wx.toFixed(4), wallZ: +target.z.toFixed(3), handTarget: target.toArray().map(v => +v.toFixed(4)),
   frames: frames.map((f, s) => ({ pose: withArm(f.pose, toA(ARM[s])), root: f.root })) };
 const r5 = (k, v) => typeof v === 'number' ? +v.toFixed(5) : v;
