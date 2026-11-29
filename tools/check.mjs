@@ -8,6 +8,7 @@ import { Rig, decode } from '../src/core/rig.js';
 import { BENCH, insideDB } from '../src/core/props.js';
 import { BAR, insideBar } from '../src/core/props-barbell.js';
 import { check } from './qa.mjs';
+import { insideBigDB, WALL } from '../src/exercises/standing-calf-raise/props.js';
 const { EXERCISES } = await import('../src/exercises/index.js');
 const { META, BODY } = await import('../src/core/body_c.js');
 
@@ -73,6 +74,26 @@ const EXTRA = {
     let grip = 0; for (const s of ['L', 'R']) { ctx.grip[s].getWorldPosition(g); grip = Math.max(grip, Math.hypot(g.y - fr.y, g.z - fr.z)); }
     return { problems: nb + nhs + np + nbe, bar: nb, handInShaft: nhs, plate: np, bench: nbe, padGap: gap, gripOff: grip };
   },
+  'standing-calf-raise': (rig, inst, P, W) => {
+    // plate (flat bumper), wall on the right, big dumbbell in the left hand; balance on the stance forefoot
+    const tb = inst.table, db = inst.bigDumbbell, v = new THREE.Vector3(), dp = new THREE.Vector3();
+    const inDisc = (x, z) => Math.hypot(x - tb.plateX, z - tb.plateZ) < BAR.plateR;
+    let plate = 0, wall = 0, dbIn = 0, sole = 9, hand = 9, x = 0, z = 0, n = 0, px0 = 9, px1 = -9, pz0 = 9, pz1 = -9;
+    const zw0 = tb.wallZ - WALL.len / 2, zw1 = tb.wallZ + WALL.len / 2;
+    for (let i = 0; i < rig.d.nv; i++) { const px = P[i*3], py = P[i*3+1], pz = P[i*3+2], nm = rig.names[rig.dom[i]];
+      x += px * W.wA[i]; z += pz * W.wA[i];
+      if (py < BAR.plateT - 0.0005 && inDisc(px, pz)) plate++;
+      if (px < tb.wallX && pz > zw0 && pz < zw1 && py < WALL.h) wall++;
+      if (/^(handR|f\d\dR)$/.test(nm)) hand = Math.min(hand, px - tb.wallX);
+      if (!/^(handL|f\d\dL)$/.test(nm) && insideBigDB(db, v.set(px, py, pz))) dbIn++;
+      if (/^(footL|toesL)$/.test(nm) && inDisc(px, pz)) { sole = Math.min(sole, py - BAR.plateT);
+        if (py < BAR.plateT + 0.003) { n++; px0 = Math.min(px0, px); px1 = Math.max(px1, px); pz0 = Math.min(pz0, pz); pz1 = Math.max(pz1, pz); } } }
+    db.getWorldPosition(dp); const k = 0.28, cx = (x + dp.x * W.wS * k) / (W.wS * (1 + k)), cz = (z + dp.z * W.wS * k) / (W.wS * (1 + k));
+    const box = new THREE.Box3().setFromObject(db), dbFloor = box.min.y;
+    const out = cx < px0 || cx > px1 || cz < pz0 || cz > pz1 ? 1 : 0, floating = sole > 0.002 || sole < -0.0005 ? 1 : 0, handOff = hand > 0.004 ? 1 : 0;
+    return { problems: plate + wall + dbIn + out + floating + handOff + (dbFloor < 0 ? 1 : 0), plate, wall, dbIn, out, sole, hand, dbFloor,
+      comX: cx - (px0 + px1) / 2, comZ: cz - (pz0 + pz1) / 2, halfX: (px1 - px0) / 2, halfZ: (pz1 - pz0) / 2 };
+  },
 };
 
 let failed = 0;
@@ -110,6 +131,10 @@ for (const entry of EXERCISES) {
   if (kind === 'single-leg-rdl') { const e = S.map(s => Math.abs(s.comErr)); line.push(`centre of mass within ${cm(Math.max(...e))} of mid-foot`, `stance sole ${(Math.max(...S.map(s => Math.abs(s.stanceSole))) * 1000).toFixed(1)} mm from the floor at most`); }
   if (kind === 'pogo-hops') { const c = S.filter(s => s.com !== undefined); line.push(`ground contact: centre of mass ${cm(Math.min(...c.map(s => s.com)))} to ${cm(Math.max(...c.map(s => s.com)))}, inside contact patch ${cm(Math.min(...c.map(s => s.patch[0])))} to ${cm(Math.max(...c.map(s => s.patch[1])))}`); }
   if (kind === 'seated-calf-raise') { const k = ['bar', 'handInShaft', 'plate', 'bench']; line.push(k.map(n => `${n} ${S.reduce((a, s) => a + s[n], 0)}`).join(', '), `closest body point to pad ${(Math.min(...S.map(s => s.padGap)) * 1000).toFixed(1)} mm`, `grip centre max ${cm(Math.max(...S.map(s => s.gripOff)))} off the bar axis`, 'balance: seated, n/a'); }
+  if (kind === 'standing-calf-raise') { const sum = k => S.reduce((a, s) => a + s[k], 0), mx = k => Math.max(...S.map(s => Math.abs(s[k])));
+    line.push(`inside plate ${sum('plate')}, inside wall ${sum('wall')}, body inside dumbbell ${sum('dbIn')}`, `stance sole ${(Math.min(...S.map(s => s.sole)) * 1000).toFixed(1)} to ${(Math.max(...S.map(s => s.sole)) * 1000).toFixed(1)} mm above the plate`,
+      `right hand ${(Math.min(...S.map(s => s.hand)) * 1000).toFixed(1)} to ${(Math.max(...S.map(s => s.hand)) * 1000).toFixed(1)} mm from the wall`, `dumbbell lowest ${cm(Math.min(...S.map(s => s.dbFloor)))} above floor`,
+      `centre of mass outside contact patch ${sum('out')} (max offset ${(mx('comX') * 1000).toFixed(1)} mm sideways, ${(mx('comZ') * 1000).toFixed(1)} mm fore-aft)`); }
   console.log(line.join(' | ')); if (bad) failed++;
 }
 if (failed) { console.log(`\n${failed} exercise(s) have problems`); process.exit(1); } else console.log('\nAll checked exercises: no problems.');

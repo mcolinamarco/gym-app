@@ -10,7 +10,7 @@ const GRIP = { L: true, R: true };
 
 // Soleus mask (this exercise only for now; the shared rig has no soleus field):
 // back and both sides of the lower leg, below the gastrocnemius.
-function addSoleus(rig) {
+export function addSoleus(rig) {
   const { pos, nv, flag } = rig.d; const M = new Float32Array(nv);
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (const s of ['L', 'R']) {
