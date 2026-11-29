@@ -27,6 +27,8 @@ export function gripMarker(rig, s, grip) {
 }
 
 // rig: posed with rig.apply(pose, curl, { [s]: true }) (any arm pose). r: handle radius (m).
+function segD(p, a, b) { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq())); return p.distanceTo(a.clone().add(ab.multiplyScalar(t))); }
+
 export function solveCylinderGrip(rig, s, r, { gap = 0.001 } = {}) {
   const bone = n => rig.bones[rig.bi[n]];
   const hb = bone('hand' + s); rig.root.updateMatrixWorld(true);
@@ -96,17 +98,37 @@ export function solveCylinderGrip(rig, s, r, { gap = 0.001 } = {}) {
   }
   for (const n of GRIP_BONES) bone(n + s).quaternion.copy(best.quats[n]); hb.updateMatrixWorld(true);
   const centre = best.c, axis = best.ax;
-  // thumb: over the handle, as close as it gets without entering it
-  const cW = centre.clone().applyMatrix4(hb.matrixWorld), aW = axis.clone().transformDirection(hb.matrixWorld);
-  const wax = aW.clone().multiplyScalar(Math.sign(flexAx(3).dot(aW)) || 1);
-  const tverts = n => { const id = rig.bi[n + s]; const o = []; for (let i = 0; i < rig.d.nv; i++) for (let k = 0; k < 4; k++) if (rig.d.sw[i * 4 + k] > 25 && rig.d.si[i * 4 + k] === id) { o.push(i); break; } return o; };
-  const dmin = idx => { let m = 1e9; for (const i of idx) { v.fromBufferAttribute(pos, i); rig.mesh.applyBoneTransform(i, v); v.applyMatrix4(rig.mesh.matrixWorld).sub(cW); v.sub(aW.clone().multiplyScalar(v.dot(aW))); m = Math.min(m, v.length()); } return m; };
-  for (const [t, range] of [['f11', 0.5], ['f12', 0.9], ['f13', 0.9]]) {
-    const n = t + s, save = bone(n).quaternion.clone(), idx = [...tverts(t), ...(t === 'f11' ? tverts('f12').concat(tverts('f13')) : t === 'f12' ? tverts('f13') : [])];
-    let bth = 0, err = 1e9;
-    for (let th = -range; th <= range + 1e-9; th += 0.02) { bone(n).quaternion.copy(save); turn(n, wax, th); const d = dmin(idx) - (r + gap); const e = d < 0 ? 1e3 - d : d; if (e < err) { err = e; bth = th; } }
-    bone(n).quaternion.copy(save); turn(n, wax, bth);
+  // thumb: wrapped over the handle from the other side, as far round as it goes. Searched over its own
+  // joints (base swing towards the fingers and base bend, middle and end joint bend, within normal ranges),
+  // never inside the handle and never inside a finger (finger bones as capsules, radius from their skin).
+  setLine(centre, axis);
+  const tIdx = vset(['f11', 'f12', 'f13'], 100);
+  hb.updateMatrixWorld(true); const invH = hb.matrixWorld.clone().invert();
+  const caps = []; for (let f = 2; f <= 5; f++) for (let j = 1; j <= 3; j++) {
+    const n = `f${f}${j}${s}`, a = head(n).applyMatrix4(invH), b = tip(n).applyMatrix4(invH), ds = [];
+    for (const i of vset([`f${f}${j}`], 140)) { v.fromBufferAttribute(pos, i); rig.mesh.applyBoneTransform(i, v); v.applyMatrix4(rig.mesh.matrixWorld).applyMatrix4(invH); ds.push(segD(v, a, b)); }
+    ds.sort((x, y) => x - y); caps.push({ a, b, r: ds[Math.floor(ds.length * 0.25)] });
   }
+  const thumbOk = () => { hb.updateMatrixWorld(true); const inv = hb.matrixWorld.clone().invert();
+    for (const i of tIdx) { v.fromBufferAttribute(pos, i); rig.mesh.applyBoneTransform(i, v); v.applyMatrix4(rig.mesh.matrixWorld).applyMatrix4(inv); for (const c of caps) if (segD(v, c.a, c.b) < c.r) return false; } return true; };
+  const tq = ['f11', 'f12', 'f13'].map(n => bone(n + s).quaternion.clone());
+  const pAx = () => rig.palmNormal(s).applyQuaternion(hq).normalize();
+  const jAx = n => rig.fingerAxis(s, 1).applyQuaternion(bone(n).parent.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  const setThumb = (sw, bs, mc, ip) => { ['f11', 'f12', 'f13'].forEach((n, k) => bone(n + s).quaternion.copy(tq[k])); hb.updateMatrixWorld(true);
+    turn('f11' + s, pAx(), sw); turn('f11' + s, jAx('f11' + s), bs); turn('f12' + s, jAx('f12' + s), mc); turn('f13' + s, jAx('f13' + s), ip); };
+  let bt = null;
+  for (let sw = -0.9; sw <= 0.9 + 1e-9; sw += 0.15) for (let bs = -0.6; bs <= 0.6 + 1e-9; bs += 0.15)
+    for (let mc = -0.1; mc <= 0.9 + 1e-9; mc += 0.1) for (let ip = 0; ip <= 1.2 + 1e-9; ip += 0.15) {
+      setThumb(sw, bs, mc, ip);
+      const A = [], d = scan(tIdx, 0.003, A) - R; if (d < 0) continue;
+      let cov = 0; if (A.length > 3) { A.sort((x, y) => x - y); let g = A[0] + 2 * Math.PI - A.at(-1); for (let i = 1; i < A.length; i++) g = Math.max(g, A[i] - A[i - 1]); cov = 360 - g / d2r; }
+      const score = cov - d * 2000 - 5 * (Math.abs(sw) + Math.abs(bs) + Math.abs(mc) + Math.abs(ip));   // round the handle, against it, near its natural bend
+      if (bt && score <= bt.score) continue;
+      if (!thumbOk()) continue;
+      bt = { score, cov, d, j: [sw, bs, mc, ip] };
+    }
+  if (bt) setThumb(...bt.j); else setThumb(0, 0, 0, 0);
+  if (globalThis.GRIP_DEBUG) console.log('thumb', bt && { cov: Math.round(bt.cov), gap: +(bt.d * 1000).toFixed(1), joints: bt.j.map(x => +x.toFixed(2)) });
   const quats = {}; for (const n of GRIP_BONES) quats[n] = bone(n + s).quaternion.toArray().map(x => +x.toFixed(5));
-  return { quats, centre: centre.toArray().map(x => +x.toFixed(5)), axis: axis.toArray().map(x => +x.toFixed(5)), palm: pn.toArray().map(x => +x.toFixed(5)), tilt: best.th, joints: best.joints, wrap: Math.round(best.wrap) };
+  return { thumb: bt && { wrap: Math.round(bt.cov), gap: +(bt.d * 1000).toFixed(1), joints: bt.j.map(x => +x.toFixed(2)) }, quats, centre: centre.toArray().map(x => +x.toFixed(5)), axis: axis.toArray().map(x => +x.toFixed(5)), palm: pn.toArray().map(x => +x.toFixed(5)), tilt: best.th, joints: best.joints, wrap: Math.round(best.wrap) };
 }
