@@ -98,8 +98,8 @@ function wristAngles(q) {
   const along = h.dot(fdir), pn = h.dot(n), pa = h.dot(a);
   return { flex: Math.max(0, Math.atan2(pn, along)), ext: Math.max(0, Math.atan2(-pn, along)), dev: Math.atan2(pa, along) };
 }
-const FTW = +(process.env.FTW || 0.5), HX = +(process.env.HX || 1.4), UTW = +(process.env.UTW || 1.0);
-const UXM = +(process.env.UXM || 0.5);
+const FTW = +(process.env.FTW || 0.3), HX = +(process.env.HX || 1.4), UTW = +(process.env.UTW || 1.0);
+const UXM = +(process.env.UXM || 0.5), HTW = +(process.env.HTW || 0.05);
 const AP = ['ux', 'uz', 'utw', 'fx', 'ftw', 'hx', 'hz', 'htw'];
 function withArm(pose, a) {
   return { ...pose, upperarmR: { x: a.ux, z: a.uz, tw: a.utw }, forearmR: { x: a.ux + a.fx, z: a.uz, tw: a.ftw }, handR: { x: a.ux + a.fx + a.hx, z: a.uz + a.hz, tw: a.htw } };
@@ -119,7 +119,7 @@ function cost(fr, a, target, nT, fdT, prev, mode = 1) {
   // joint ranges (right arm): shoulder no further across the body than neutral, rotation and forearm twist within
   // about +/-70° and +/-90°, wrist within normal flexion/extension and deviation
   const out = (v, lo, hi) => v < lo ? (lo - v) ** 2 : v > hi ? (v - hi) ** 2 : 0;
-  c += 200 * (out(a.uz, -1.2, 0.0) + out(a.utw, -UTW, 1.2) + out(a.ftw, -FTW, FTW) + out(a.htw, -FTW, FTW) + out(a.hx, -HX, HX) + out(a.hz, -HX, HX) + out(a.ux, -1.6, UXM));
+  c += 200 * (out(a.uz, -1.2, 0.0) + out(a.utw, -UTW, 1.2) + out(a.ftw, -FTW, FTW) + out(a.htw, -HTW, HTW) + out(a.hx, -HX, HX) + out(a.hz, -HX, HX) + out(a.ux, -1.6, UXM));
   if (prev) c += 0.3 * AP.reduce((t, k, i) => t + (a[k] - prev[i]) ** 2, 0); // smooth from frame to frame
   return c;
 }
