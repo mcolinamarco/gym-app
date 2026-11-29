@@ -1,6 +1,6 @@
 import json, struct, numpy as np, os, sys
-D = '/home/claude/mh/makehuman/makehuman/data/'
-OUT = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/slrdl/'
+D = os.environ.get('MH_DATA', 'makehuman/makehuman/data/')  # MakeHuman repo data folder
+OUT = sys.argv[1]
 
 # --- load base mesh (all verts, faces per group) ---
 V = []; faces = []; grp = None
