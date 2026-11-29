@@ -53,7 +53,7 @@ function bendAxis(rig, bone, toward) {
 // measured grasp. k: { 1..5: closing factor per finger (thumb = 1) } (default 1 = as measured).
 // turn: [axis in the hand frame (u, a, v), angle]: turns the whole thumb at its base about that axis, used to
 // wrap it further round a bar thinner than the measured handle.
-export function gripFromRef(rig, s, joints, k = {}, turn = null) {
+export function gripFromRef(rig, s, joints, k = {}, turn = null, opt = {}) {
   const F = handFrame(rig, s), J = joints.map(p => new V(...p));
   const dir = b => F.map(J[CHAIN[b][1]].clone().sub(J[CHAIN[b][0]]).toArray()).normalize();
   const rest = b => rig.restDir(b + s);
@@ -83,6 +83,14 @@ export function gripFromRef(rig, s, joints, k = {}, turn = null) {
       total = total.clone().multiply(rel);
       out[b] = rel.toArray();
     });
+  }
+  // thumb end joint (opt.thumbIP, radians): a clean hinge bend toward the pad, replacing the measured one. The
+  // measured grasp holds the thumb tip bent backward (hyperextended); round a bar the thumb tip curls in.
+  if (opt.thumbIP != null) {
+    const key = 'ip' + s; rig._thumbHinge = rig._thumbHinge || {};
+    const e = rig._thumbHinge[key] || (rig._thumbHinge[key] = bendAxis(rig, 'f13' + s,
+      rig.H[rig.bi['f31' + s]].clone().add(rig.palmNormal(s).multiplyScalar(0.03)).sub(rig.H[rig.bi['f13' + s]]).normalize()));
+    out.f13 = new Q().setFromAxisAngle(e, opt.thumbIP).toArray();
   }
   // the thumb turns as one piece at its base (its own joint bends are unchanged)
   // (angles are for the left hand; the right hand's frame is mirrored, so its turn goes the other way)

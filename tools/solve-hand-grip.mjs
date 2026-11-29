@@ -9,7 +9,13 @@ import * as THREE from 'three';
 import { writeFileSync } from 'fs';
 import { Rig, decode } from '../src/core/rig.js';
 import { GRASPS } from '../src/core/hand-ref.js';
-import { gripFromRef, handFrame } from '../src/core/hand-grip.js';
+import { gripFromRef as gfr, handFrame } from '../src/core/hand-grip.js';
+// thumb end joint bent 25 deg toward the pad: the mean of the measured grasps whose thumb tip curls round the object
+// (0, 2, 4: 21-30 deg); the picked grasp holds it bent backward 37 deg, which looks wrong round a bar (Miguel, 2026-11-29)
+const THUMB_IP = 0.14;   // rad about the rig's end-joint hinge = 25 deg from straight
+const PADMAX = +(process.env.PADMAX ?? 30);
+const ONLY = process.env.GRASP != null ? +process.env.GRASP : null;
+const gripFromRef = (rig, s, j, k, turn) => gfr(rig, s, j, k, turn, { thumbIP: THUMB_IP });
 const { META, BODY } = await import('../src/core/body_c.js');
 const rig = new Rig(META, decode(META, BODY));
 const s = 'L', V = THREE.Vector3;
@@ -54,6 +60,20 @@ skinHand(gripFromRef(rig, s, GRASPS[0].joints));
 const RAD = {};
 { const J = joints(); for (const n in J) { const ids = grp[n] || []; let sum = 0, c = 0; for (const i of ids) { sum += segDist(L3(i), J[n][0], J[n][1]); c++; } RAD[n] = c ? sum / c : 0.008; } }
 
+function nelder(f, x0, step, iters) {
+  const n = x0.length; let S = [x0.slice()]; for (let i = 0; i < n; i++) { const x = x0.slice(); x[i] += step[i]; S.push(x); }
+  let F = S.map(f);
+  for (let it = 0; it < iters; it++) {
+    const o = F.map((v, i) => i).sort((a, b) => F[a] - F[b]); S = o.map(i => S[i]); F = o.map(i => F[i]);
+    const c = Array(n).fill(0); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c[j] += S[i][j] / n;
+    const ref = c.map((v, j) => v + (v - S[n][j])), fr = f(ref);
+    if (fr < F[0]) { const ex = c.map((v, j) => v + 2 * (v - S[n][j])), fe = f(ex); if (fe < fr) { S[n] = ex; F[n] = fe; } else { S[n] = ref; F[n] = fr; } }
+    else if (fr < F[n - 1]) { S[n] = ref; F[n] = fr; }
+    else { const co = c.map((v, j) => v + 0.5 * (S[n][j] - v)), fc = f(co); if (fc < F[n]) { S[n] = co; F[n] = fc; } else { for (let i = 1; i <= n; i++) { S[i] = S[i].map((v, j) => S[0][j] + 0.5 * (v - S[0][j])); F[i] = f(S[i]); } } }
+  }
+  const b = F.indexOf(Math.min(...F)); return { x: S[b], f: F[b] };
+}
+
 // Sequential fit, the way a hand closes on a bar: the bar rests against the palm at the base of the fingers,
 // each finger closes (all its joints together, measured proportions kept) until it touches the bar, then the
 // thumb wraps round the bar from the other side until it touches the bar or the index finger.
@@ -80,20 +100,35 @@ function fit(ref, r, cu, tilt) {
   const thumbHit = () => { const J2 = joints(); let m = pen(['f11', 'f12', 'f13']), mf = 1e9;
     for (const g of ['f12', 'f13']) for (const i of grp[g]) for (const n of ['f21', 'f22', 'f23', 'f31', 'f32', 'f33']) mf = Math.min(mf, segDist(L3(i), J2[n][0], J2[n][1]) - RAD[n]);
     return Math.min(m, mf); };
-  // direction that wraps: the one that brings the thumb tip toward the index finger's middle bone
   const tipD = () => { const J2 = joints(); return segDist(J2.f13[1], J2.f22[0], J2.f22[1]); };
-  let sgn = 1; { skinHand(gripFromRef(rig, s, ref.joints, k, [ax, 0.1])); const a = tipD(); skinHand(gripFromRef(rig, s, ref.joints, k, [ax, -0.1])); sgn = tipD() < a ? -1 : 1; }
-  let tl = -0.6, th = 0.9;
-  skinHand(gripFromRef(rig, s, ref.joints, k, [ax, 0])); if (thumbHit() < 0.0015) { th = 0; } else tl = 0;
-  for (let it = 0; it < 12; it++) { const m = (tl + th) / 2; skinHand(gripFromRef(rig, s, ref.joints, k, [ax, sgn * m])); if (thumbHit() < 0.0015) th = m; else tl = m; }
-  const turn = sgn * tl;
-  let bl = 0.3, bh = 2.2;
-  for (let it = 0; it < 12; it++) { const m = (bl + bh) / 2; skinHand(gripFromRef(rig, s, ref.joints, { ...k, 1: m }, [ax, turn])); if (thumbHit() < 0.0015) bh = m; else bl = m; }
-  k[1] = Math.min(bl, 1.6);
-  const q = gripFromRef(rig, s, ref.joints, k, [ax, turn]); skinHand(q);
+  // thumb: the smallest change from the measured thumb (a turn at its base, any axis, plus its knuckle bend k1) so
+  // that it rests on the bar or the index finger without entering them, with its pad facing the bar. (Turning it
+  // round the bar axis alone, as before, left the pad facing sideways: Miguel 2026-11-29, "thumb rotated".)
+  const toTurn = x => { const n = Math.hypot(x[0], x[1], x[2]); return n < 1e-6 ? null : [[x[0] / n, x[1] / n, x[2] / n], n]; };
+  const padAng = (x) => {   // angle between the way the thumb end bends (its pad side) and the way to the bar axis
+    const kk = { ...k, 1: x[3] }, t = toTurn(x);
+    rig.apply({}, 0.55, { [s]: { q: gfr(rig, s, ref.joints, kk, t, { thumbIP: THUMB_IP + 0.2 }) } }); rig.root.updateMatrixWorld(true); const t1 = joints().f13[1];
+    rig.apply({}, 0.55, { [s]: { q: gfr(rig, s, ref.joints, kk, t, { thumbIP: THUMB_IP }) } }); rig.root.updateMatrixWorld(true); const J2 = joints(), t0 = J2.f13[1];
+    const pad = sub(t1, t0), m = J2.f13[0].map((v, i) => 0.4 * v + 0.6 * t0[i]); const d = sub(c, m), al = dot(d, ax); const tb = d.map((v, i) => v - ax[i] * al);
+    return Math.acos(Math.max(-1, Math.min(1, dot(pad, tb) / Math.hypot(...pad) / Math.hypot(...tb)))) * 180 / Math.PI;
+  };
+  const cost = x => {
+    if (x[3] < 0.3 || x[3] > 1.8) return 1e6;
+    const pa = padAng(x); skinHand(gripFromRef(rig, s, ref.joints, { ...k, 1: x[3] }, toTurn(x))); const h = thumbHit() * 1000;
+    let f = 30 * (x[0] ** 2 + x[1] ** 2 + x[2] ** 2) + 3 * (x[3] - 1) ** 2;
+    if (h < 1.5) f += 20 * (1.5 - h) ** 2; if (h > 3) f += 2 * (h - 3) ** 2;
+    if (pa > PADMAX) f += ((pa - PADMAX) / 5) ** 2;
+    return f;
+  };
+  let best = { x: [0, 0, 0, 1], f: cost([0, 0, 0, 1]) };
+  for (const x0 of [[0, 0, 0, 1], [ax[0] * 0.4, ax[1] * 0.4, ax[2] * 0.4, 1], [-ax[0] * 0.4, -ax[1] * 0.4, -ax[2] * 0.4, 1]]) {
+    let r = nelder(cost, x0, [0.15, 0.15, 0.15, 0.2], 150); r = nelder(cost, r.x, [0.04, 0.04, 0.04, 0.05], 100); if (r.f < best.f) best = r; }
+  k[1] = best.x[3]; const turnT = toTurn(best.x), turn = turnT ? turnT[1] : 0, TA = turnT ? turnT[0] : ax;
+  const padDeg = padAng(best.x); skinHand(gripFromRef(rig, s, ref.joints, k, turnT)); const thumbGap = thumbHit() * 1000;
+  const q = gripFromRef(rig, s, ref.joints, k, turnT); skinHand(q);
   const near = {}; for (const g in grp) near[g] = +((pen([g])) * 1000).toFixed(1);
-  const dev = [1, 2, 3, 4, 5].reduce((a, f) => a + (k[f] - 1) ** 2, 0) + turn ** 2;
-  return { k, turn, ax, c, q, dev, near, tipToIndexMm: +(tipD() * 1000).toFixed(1) };
+  const dev = [1, 2, 3, 4, 5].reduce((a, f) => a + (k[f] - 1) ** 2, 0) + turn ** 2 + (padDeg > PADMAX + 5 ? 1 : 0);
+  return { k, turn, ax, TA, c, q, dev, near, padDeg: +padDeg.toFixed(0), thumbGap: +thumbGap.toFixed(1), tipToIndexMm: +(tipD() * 1000).toFixed(1) };
 }
 
 function solve(ref, r) {
@@ -101,7 +136,7 @@ function solve(ref, r) {
   // tilt of the bar across the palm (little-finger end toward the wrist): at most 17 deg. The measured grasps tilt
   // their objects 23-46 deg, but they had free wrists; a hanging bar at that tilt would need the wrist bent
   // toward the thumb past its normal range (about 20 deg), so the bar stays near the knuckle line (judgement).
-  for (let cu = 0.080; cu <= 0.1401; cu += 0.005) for (let tilt = -0.3; tilt <= 0.001; tilt += 0.05) {
+  for (let cu = (process.env.CU ? +process.env.CU : 0.080); cu <= (process.env.CU ? +process.env.CU + 0.001 : 0.1401); cu += 0.005) for (let tilt = (process.env.TILT ? +process.env.TILT : -0.3); tilt <= (process.env.TILT ? +process.env.TILT + 0.001 : 0.001); tilt += 0.05) {
     const R = fit(ref, r, cu, tilt); if (!best || R.dev < best.dev) best = { ...R, cu, tilt };
   }
   return best;
@@ -109,14 +144,14 @@ function solve(ref, r) {
 
 const out = {};
 for (const [name, r] of [['bar28', 0.014], ['handle29', 0.0145]]) {
-  const res = GRASPS.map((g, gi) => { const t0 = Date.now(); const R = solve(g, r); console.log(name, gi, g.object, 'dev', R.dev.toFixed(3), 'cu', R.cu.toFixed(3), 'cv', R.c[2].toFixed(4), 'tilt', R.tilt.toFixed(2), 'k', JSON.stringify(R.k), 'turn', R.turn.toFixed(3), 'tip->index', R.tipToIndexMm, (Date.now() - t0) / 1000 + 's'); console.log('   near mm', JSON.stringify(R.near)); return { gi, ...R }; });
+  const res = GRASPS.map((g, gi) => [g, gi]).filter(([g, gi]) => ONLY == null || gi === ONLY).map(([g, gi]) => { const t0 = Date.now(); const R = solve(g, r); console.log(name, gi, g.object, 'dev', R.dev.toFixed(3), 'cu', R.cu.toFixed(3), 'cv', R.c[2].toFixed(4), 'tilt', R.tilt.toFixed(2), 'k', JSON.stringify(R.k), 'turn', R.turn.toFixed(3), 'axis', R.TA.map(t => t.toFixed(2)).join(','), 'pad', R.padDeg, 'gap', R.thumbGap, 'tip->index', R.tipToIndexMm, (Date.now() - t0) / 1000 + 's'); console.log('   near mm', JSON.stringify(R.near)); return { gi, ...R }; });
   const pick = res.sort((a, b) => a.dev - b.dev)[0];
   // bar centre and axis in the hand bone's own space (bind offsets from the hand bone head)
   const cB = F.w.clone().add(F.map(pick.c)).sub(Hh), aB = F.map(pick.ax).normalize();
-  out[name] = { grasp: pick.gi, r, k: Object.fromEntries(Object.entries(pick.k).map(([f, x]) => [f, +x.toFixed(3)])), turn: [pick.ax.map(t => +t.toFixed(4)), +pick.turn.toFixed(4)],
+  out[name] = { grasp: pick.gi, r, k: Object.fromEntries(Object.entries(pick.k).map(([f, x]) => [f, +x.toFixed(3)])), turn: [pick.TA.map(t => +t.toFixed(4)), +pick.turn.toFixed(4)],
     bar: { c: cB.toArray().map(t => +t.toFixed(5)), ax: aB.toArray().map(t => +t.toFixed(5)) }, gapsMm: pick.near, tipToIndexMm: pick.tipToIndexMm };
   // finished rotations per side, so exercises can use them without the rig (rig.apply grip.q)
-  out[name].q = {}; for (const sd of ['L', 'R']) out[name].q[sd] = Object.fromEntries(Object.entries(gripFromRef(rig, sd, GRASPS[pick.gi].joints, pick.k, [pick.ax, pick.turn])).map(([b, q]) => [b, q.map(t => +t.toFixed(6))]));
+  out[name].q = {}; for (const sd of ['L', 'R']) out[name].q[sd] = Object.fromEntries(Object.entries(gripFromRef(rig, sd, GRASPS[pick.gi].joints, pick.k, [pick.TA, pick.turn])).map(([b, q]) => [b, q.map(t => +t.toFixed(6))]));
   console.log('PICK', name, JSON.stringify(out[name]));
 }
 writeFileSync(new URL('../src/core/hand-grip-data.js', import.meta.url), `// Written by tools/solve-hand-grip.mjs: the measured grasp fitted round each bar (see that file).
