@@ -91,7 +91,15 @@ function palm() {
 const TIPS = ['f13R', 'f23R', 'f33R', 'f43R'].map(n => [rig.bi[n], rig.T[rig.bi[n]].clone().sub(rig.H[rig.bi[n]])]);
 const tips = () => TIPS.map(([i, o]) => rig.bones[i].localToWorld(o.clone()));
 const el = new THREE.Vector3(), wr = new THREE.Vector3();
-const FTW = +(process.env.FTW || 0.3), HX = +(process.env.HX || 1.4), UTW = +(process.env.UTW || 1.0);
+const WEXT = +(process.env.WEXT || 1.1), WDEV = +(process.env.WDEV || 0.25);   // 63° extension, 14° deviation
+function wristAngles(q) {
+  const fa = new THREE.Vector3(), hd = new THREE.Vector3(); rig.bones[rig.bi.forearmR].getWorldPosition(fa); rig.bones[rig.bi.handR].getWorldPosition(hd);
+  const fdir = hd.clone().sub(fa).normalize(), h = q.fd, n = q.n.clone().sub(fdir.clone().multiplyScalar(q.n.dot(fdir))).normalize(), a = new THREE.Vector3().crossVectors(n, fdir);
+  const along = h.dot(fdir), pn = h.dot(n), pa = h.dot(a);
+  return { flex: Math.max(0, Math.atan2(pn, along)), ext: Math.max(0, Math.atan2(-pn, along)), dev: Math.atan2(pa, along) };
+}
+const FTW = +(process.env.FTW || 0.5), HX = +(process.env.HX || 1.4), UTW = +(process.env.UTW || 1.0);
+const UXM = +(process.env.UXM || 0.5);
 const AP = ['ux', 'uz', 'utw', 'fx', 'ftw', 'hx', 'hz', 'htw'];
 function withArm(pose, a) {
   return { ...pose, upperarmR: { x: a.ux, z: a.uz, tw: a.utw }, forearmR: { x: a.ux + a.fx, z: a.uz, tw: a.ftw }, handR: { x: a.ux + a.fx + a.hx, z: a.uz + a.hz, tw: a.htw } };
@@ -101,15 +109,17 @@ function cost(fr, a, target, nT, fdT, prev, mode = 1) {
   applyAt(fr, a); const q = palm(), tp = tips();
   // the model's thumb can't lie flat in the palm plane, so the hand touches the wall with the thumb and finger pads
   rig.bones[rig.bi.forearmR].getWorldPosition(el); rig.bones[rig.bi.handR].getWorldPosition(wr);
+  // anatomical wrist range: flexion/extension about the across-palm axis, deviation within the palm plane
   const pen = Math.max(0, target.x + 0.055 - el.x) ** 2 + Math.max(0, target.x + 0.04 - wr.x) ** 2; // elbow and wrist stay off the wall
   let c = 2000 * pen;
+  const w = wristAngles(q); c += 300 * ((w.ext > WEXT ? (w.ext - WEXT) ** 2 : 0) + (w.flex > 1.0 ? (w.flex - 1.0) ** 2 : 0) + (Math.abs(w.dev) > WDEV ? (Math.abs(w.dev) - WDEV) ** 2 : 0));
   c += mode ? tp[2].distanceToSquared(target) * 400 + tp.reduce((t, v) => t + Math.max(0, target.x - v.x) ** 2, 0) * 2000 + (1 - q.n.dot(nT)) * 0.3 + (1 - q.fd.dot(fdT)) * 0.5
                : q.p.distanceToSquared(target) * 400 + (1 - q.n.dot(nT)) * 2 + (1 - q.fd.dot(fdT)) * 0.5;
   c += 0.02 * (a.hx * a.hx + a.hz * a.hz) + (a.fx > -0.1 ? 50 * (a.fx + 0.1) ** 2 : 0); // elbow bends one way, keep it a little soft
   // joint ranges (right arm): shoulder no further across the body than neutral, rotation and forearm twist within
   // about +/-70° and +/-90°, wrist within normal flexion/extension and deviation
   const out = (v, lo, hi) => v < lo ? (lo - v) ** 2 : v > hi ? (v - hi) ** 2 : 0;
-  c += 200 * (out(a.uz, -1.2, 0.0) + out(a.utw, -UTW, 1.2) + out(a.ftw, -FTW, FTW) + out(a.htw, -FTW, FTW) + out(a.hx, -HX, HX) + out(a.hz, -HX, HX) + out(a.ux, -1.6, 0.2));
+  c += 200 * (out(a.uz, -1.2, 0.0) + out(a.utw, -UTW, 1.2) + out(a.ftw, -FTW, FTW) + out(a.htw, -FTW, FTW) + out(a.hx, -HX, HX) + out(a.hz, -HX, HX) + out(a.ux, -1.6, UXM));
   if (prev) c += 0.3 * AP.reduce((t, k, i) => t + (a[k] - prev[i]) ** 2, 0); // smooth from frame to frame
   return c;
 }
@@ -129,7 +139,7 @@ function nm(f, x0, step = 0.15, iters = 600) {
 const toA = x => Object.fromEntries(AP.map((k, i) => [k, x[i]]));
 // target: from the video the palm is ~52 cm ahead of the shoulder and ~31 cm below it at the top (judgement: wall 20 cm
 // outside the right shoulder; distances scaled so the arm is nearly straight at the top, as in the video)
-const nT = new THREE.Vector3(-1, 0, 0), fdT = new THREE.Vector3(0, +(process.env.FDY ?? 1), 1).normalize();
+const nT = new THREE.Vector3(-1, 0, 0), fdT = new THREE.Vector3(0, +(process.env.FDY ?? -0.4), 1).normalize();
 const sh = new THREE.Vector3(); rig.apply(frames[0].pose, CURL, GRIP); rig.root.position.fromArray(frames[0].root); rig.root.updateMatrixWorld(true);
 rig.bones[rig.bi.upperarmR].getWorldPosition(sh);
 const LAT = +(process.env.LAT || 0.46), REACH = +(process.env.REACH || 0.6);
@@ -145,7 +155,7 @@ for (let pass = 0; pass < 2; pass++) { if (pass) { buildFrames(ARM); x = ARM[0].
 for (let s = 0; s < N; s++) {
   const pv = s ? x.slice() : null; const r = nm(v => cost(frames[s], toA(v), target, nT, fdT, pv), x, s ? 0.05 : 0.3, s ? 400 : 1500); x = r.x; ARM.push(r.x.map(v => +v.toFixed(4)));
   applyAt(frames[s], toA(x)); const q = palm();
-  const tq = tips(); console.log('arm', s, x.map(v => v.toFixed(2)).join(' '), 'tips x mm', tq.map(v => ((v.x - target.x) * 1000).toFixed(0)).join('/'), 'err mm', (tq[2].distanceTo(target) * 1000).toFixed(1), 'palm·n', q.n.dot(nT).toFixed(3), 'elbow', (-x[3] * 57.3).toFixed(0), 'cost', r.f.toFixed(4));
+  const wa = wristAngles(palm()); const tq = tips(); console.log('arm', s, 'wrist ext/flex/dev', [wa.ext, wa.flex, wa.dev].map(v => (v * 57.3).toFixed(0)).join('/'), x.map(v => v.toFixed(2)).join(' '), 'tips x mm', tq.map(v => ((v.x - target.x) * 1000).toFixed(0)).join('/'), 'err mm', (tq[2].distanceTo(target) * 1000).toFixed(1), 'palm·n', q.n.dot(nT).toFixed(3), 'elbow', (-x[3] * 57.3).toFixed(0), 'cost', r.f.toFixed(4));
 } }
 // wall plane: the typical most-lateral point of the right hand; then each frame's shoulder abduction is nudged so the
 // fingertips just touch it (0.5 mm), never pass it
