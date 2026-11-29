@@ -94,11 +94,8 @@ export function gripFromRef(rig, s, joints, k = {}, turn = null) {
 // Ready-made grips fitted by tools/solve-hand-grip.mjs (hand-grip-data.js): 'bar28' (28 mm barbell),
 // 'handle29' (29 mm trap bar handle). Pass the result as the grip argument of rig.apply.
 import { HAND_GRIPS } from './hand-grip-data.js';
-import { GRASPS } from './hand-ref.js';
-export function measuredGrip(rig, name) {
-  const G = HAND_GRIPS[name], o = {};
-  for (const s of ['L', 'R']) o[s] = { q: gripFromRef(rig, s, GRASPS[G.grasp].joints, G.k, G.turn) };
-  return o;
+export function measuredGrip(name) {
+  const G = HAND_GRIPS[name]; return { L: { q: G.q.L }, R: { q: G.q.R } };
 }
 // Marker on the hand bone at the bar centre: local x runs along the bar (index to little finger), local y is the
 // palm normal made square to it. Fitted on the left hand; the right hand is its mirror image.

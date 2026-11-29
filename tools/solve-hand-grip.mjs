@@ -112,10 +112,13 @@ for (const [name, r] of [['bar28', 0.014], ['handle29', 0.0145]]) {
   const cB = F.w.clone().add(F.map(pick.c)).sub(Hh), aB = F.map(pick.ax).normalize();
   out[name] = { grasp: pick.gi, r, k: Object.fromEntries(Object.entries(pick.k).map(([f, x]) => [f, +x.toFixed(3)])), turn: [pick.ax.map(t => +t.toFixed(4)), +pick.turn.toFixed(4)],
     bar: { c: cB.toArray().map(t => +t.toFixed(5)), ax: aB.toArray().map(t => +t.toFixed(5)) }, gapsMm: pick.near, tipToIndexMm: pick.tipToIndexMm };
+  // finished rotations per side, so exercises can use them without the rig (rig.apply grip.q)
+  out[name].q = {}; for (const sd of ['L', 'R']) out[name].q[sd] = Object.fromEntries(Object.entries(gripFromRef(rig, sd, GRASPS[pick.gi].joints, pick.k, [pick.ax, pick.turn])).map(([b, q]) => [b, q.map(t => +t.toFixed(6))]));
   console.log('PICK', name, JSON.stringify(out[name]));
 }
 writeFileSync(new URL('../src/core/hand-grip-data.js', import.meta.url), `// Written by tools/solve-hand-grip.mjs: the measured grasp fitted round each bar (see that file).
 // grasp: index in hand-ref.js GRASPS; k: closing factor per finger (1 = as measured); turn: thumb turn at its base;
 // bar: centre and axis in the left hand bone's space (metres; mirror x for the right hand).
+// q: the finished finger and thumb rotations per hand (rig.apply grip.q).
 export const HAND_GRIPS = ${JSON.stringify(out, null, 1)};
 `);
