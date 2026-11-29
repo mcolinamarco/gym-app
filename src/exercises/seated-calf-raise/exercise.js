@@ -33,6 +33,7 @@ function addSoleus(rig) {
 }
 
 export default {
+  legacyHands: true, // approved with the hand as it was before the measured-grip fix (see core/rig.js)
   id: 'seated-calf-raise', name: 'Seated calf raise', style: 'Barbell on the knees', note: 'From E3 Rehab reference · balls of the feet on a plate',
   aria: '3D figure for the seated calf raise. Drag to rotate, pinch or scroll to zoom.',
   legend: [['Soleus', 1], ['Gastrocnemius (less with the knee bent)', .4]],

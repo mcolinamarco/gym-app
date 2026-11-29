@@ -8,7 +8,7 @@ import { makeDumbbell, attachGrip } from '../src/core/props.js';
 import { slrdl, GRIP, paramsAt } from '../src/exercises/single-leg-rdl/poses.js';
 import { ARMS } from '../src/exercises/single-leg-rdl/table.js';
 const { META, BODY } = await import('../src/core/body_c.js');
-const rig = new Rig(META, decode(META, BODY));
+const rig = new Rig(META, decode(META, BODY), { legacyHands: true });
 const db = attachGrip(rig, makeDumbbell(new THREE.MeshBasicMaterial()));
 const nv = rig.d.nv, idx = rig.d.idx, B = rig.d.pos, wA = new Float32Array(nv); let wS = 0;
 for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2];
