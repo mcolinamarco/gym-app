@@ -6,6 +6,7 @@ import { POGO } from './table.js';
 const CURL = POGO.curl ?? 0.2;
 
 export default {
+  legacyHands: true, // approved with the hand as it was before the measured-grip fix (see core/rig.js)
   id: 'pogo-hops', name: 'Pogo hops', style: 'Low effort (3/10)', note: 'From The Irish Physio TV · hands on hips',
   aria: '3D figure doing pogo hops. Drag to rotate, pinch or scroll to zoom.',
   legend: [['Calves and Achilles', 1], ['Quads', .5], ['Shin (landing prep)', .45], ['Glutes', .4]],
