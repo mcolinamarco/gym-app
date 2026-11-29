@@ -10,7 +10,7 @@ No build step: it is a static site.
 - `src/core/` is shared by every exercise, so a change here applies to all of them:
   - `body_c.js` the body model (MakeHuman CC0, "Option C"), `rig.js` skeleton, posing and muscle masks,
     `view.js` renderer (toon fill, outlines, muscle shading), `strokes.js` anatomical lines,
-    `props.js` dumbbell and bench, `props-barbell.js` barbell, floor plate and taller bench,
+    `props.js` dumbbell and bench, `props-barbell.js` barbell, floor plate and taller bench, `props-trapbar.js` trap bar with plates,
     `motion.js` tempo and keyframe sampling, `player.js` the page controls and animation loop.
 - `src/exercises/<id>/` holds one exercise each: `exercise.js` (name, muscle weights, tempo, props, camera)
   and `table.js` (keyframes measured from the coach video).
