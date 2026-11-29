@@ -8,8 +8,7 @@ import { Rig, decode } from '../src/core/rig.js';
 import { BENCH, insideDB } from '../src/core/props.js';
 import { BAR, insideBar } from '../src/core/props-barbell.js';
 import { TRAP, insideTrapBar } from '../src/core/props-trapbar.js';
-import { gripMarker } from '../src/core/grip-wrap.js';
-import { GRIPWRAP } from '../src/exercises/trap-bar-deadlift/grip.js';
+import { measuredGripMarker } from '../src/core/hand-grip.js';
 import { check } from './qa.mjs';
 const { EXERCISES } = await import('../src/exercises/index.js');
 const { META, BODY } = await import('../src/core/body_c.js');
@@ -107,7 +106,7 @@ for (const entry of EXERCISES) {
   const ctx = {};
   if (kind === 'trap-bar-deadlift') { // handle axis in each closed hand, as in the trap bar solver
     ctx.hand = new Uint8Array(rig.d.nv); for (let i = 0; i < rig.d.nv; i++) if (/^(hand|f\d\d)[LR]$/.test(rig.names[rig.dom[i]])) ctx.hand[i] = 1;
-    ctx.grip = { L: gripMarker(rig, 'L', GRIPWRAP.L), R: gripMarker(rig, 'R', GRIPWRAP.R) };
+    ctx.grip = { L: measuredGripMarker(rig, 'L', 'handle29'), R: measuredGripMarker(rig, 'R', 'handle29') };
   }
   if (kind === 'seated-calf-raise') { // grip centre in each hand, as in the calf solver check
     ctx.hand = new Uint8Array(rig.d.nv); for (let i = 0; i < rig.d.nv; i++) if (/^(hand|f\d\d)[LR]$/.test(rig.names[rig.dom[i]])) ctx.hand[i] = 1;
