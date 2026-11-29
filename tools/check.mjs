@@ -4,7 +4,7 @@
 //        npm run check -- pogo-hops   (one exercise)
 // Optional: N=400 for more sample points (default 161 per loop).
 import * as THREE from 'three';
-import { barGripMarker } from '../src/core/grip.js';
+import { measuredGripMarker } from '../src/core/hand-grip.js';
 import { Rig, decode } from '../src/core/rig.js';
 import { BENCH, insideDB } from '../src/core/props.js';
 import { BAR, insideBar } from '../src/core/props-barbell.js';
@@ -108,7 +108,7 @@ for (const entry of EXERCISES) {
   if (kind === 'seated-calf-raise' || kind === 'romanian-deadlift') { // grip centre in each hand, as in the calf solver check
     ctx.hand = new Uint8Array(rig.d.nv); for (let i = 0; i < rig.d.nv; i++) if (/^(hand|f\d\d)[LR]$/.test(rig.names[rig.dom[i]])) ctx.hand[i] = 1;
     ctx.grip = {}; for (const s of ['L', 'R']) { const H = n => rig.H[rig.bi[n]]; const pn = rig.palmNormal(s), ax = H('f51' + s).clone().sub(H('f21' + s)).normalize(), dir = H('f31' + s).clone().sub(H('hand' + s)).normalize(), sd = new THREE.Vector3().crossVectors(ax, pn).normalize(); const o = new THREE.Object3D(); o.position.copy(H('hand' + s).clone().lerp(H('f31' + s), 0.95).add(pn.clone().multiplyScalar(0.0335)).add(dir.multiplyScalar(0.015)).add(sd.multiplyScalar(s === 'L' ? -0.005 : 0.005))).sub(H('hand' + s)); rig.bones[rig.bi['hand' + s]].add(o); ctx.grip[s] = o; }
-    if (kind === 'romanian-deadlift') for (const s of ['L', 'R']) { ctx.grip[s].removeFromParent(); ctx.grip[s] = barGripMarker(rig, s); }
+    if (kind === 'romanian-deadlift') for (const s of ['L', 'R']) { ctx.grip[s].removeFromParent(); ctx.grip[s] = measuredGripMarker(rig, s, 'bar28'); }
   }
   if (kind === 'romanian-deadlift') { // de Leva (1996, male) segment masses spread by skin area; feet at the top of the rep
     const SM = { trunk: .4346, headneck: .0694, upperarm: .0271, forearm: .0162, hand: .0061, thigh: .1416, shin: .0433, foot: .0137 };

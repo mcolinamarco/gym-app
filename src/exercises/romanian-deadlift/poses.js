@@ -3,7 +3,9 @@
 // shin: forward tilt of the shins (knee ahead of the ankle). Knee flexion = lean + shin. Feet stay flat.
 // Keyframes measured from Alan Thrall "How To: Romanian DL" (side-on, MediaPipe, about ±10°);
 // lean is solved per frame for balance (tools/solve-rdl.mjs), so the KEYS lean is only a starting value.
-export { BAR_GRIP as GRIP } from '../../core/grip.js';
+import { measuredGrip } from '../../core/hand-grip.js';
+// hands: measured power grasp (DexYCB) fitted round the 28 mm bar (src/core/hand-grip.js)
+export const GRIP = measuredGrip('bar28');
 export const CURL = 0.55;
 // barbell 20 kg + one 15 kg bumper per side = 50 kg, counted as 0.55 x body weight (about 90 kg) in the balance (judgement)
 export const LOAD = 0.55;

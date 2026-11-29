@@ -10,7 +10,7 @@ import fs from 'fs';
 import { Rig, decode } from '../src/core/rig.js';
 import { BAR } from '../src/core/props-barbell.js';
 import { rdl, paramsAt, GRIP, CURL, LOAD } from '../src/exercises/romanian-deadlift/poses.js';
-import { barGripMarker } from '../src/core/grip.js';
+import { measuredGripMarker } from '../src/core/hand-grip.js';
 const { META, BODY } = await import('../src/core/body_c.js');
 const rig = new Rig(META, decode(META, BODY));
 const E = (k, d) => process.env[k] !== undefined ? +process.env[k] : d;
@@ -31,9 +31,9 @@ for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = 
 const segMass = { trunk: .4346, headneck: .0694, upperarm: .0271, forearm: .0162, hand: .0061, thigh: .1416, shin: .0433, foot: .0137 };
 const segArea = {}; const vseg = []; for (let i = 0; i < nv; i++) { const n = rig.names[rig.dom[i]], sg = segOf(n) + (/[LR]$/.test(n) ? n.slice(-1) : ''); vseg.push(sg); segArea[sg] = (segArea[sg] || 0) + area[i]; }
 const wA = new Float32Array(nv); let wS = 0; for (let i = 0; i < nv; i++) { const base = vseg[i].replace(/[LR]$/, ''); wA[i] = segMass[base] * area[i] / segArea[vseg[i]]; wS += wA[i]; }
-// grip markers: bar centre inside the hand shaped by BAR_GRIP (src/core/grip.js)
+// grip markers: bar centre inside the measured grip (src/core/hand-grip.js)
 const grip = {}, k = { L: 1, R: -1 };
-for (const s of ['L', 'R']) grip[s] = barGripMarker(rig, s);
+for (const s of ['L', 'R']) grip[s] = measuredGripMarker(rig, s, 'bar28');
 // floor and planted feet: reference = feet at the top of the rep
 rig.apply(rdl(paramsAt(0)), CURL, GRIP); let P = rig.skinned(); let my = 1e9; for (const i of foot) my = Math.min(my, P[i * 3 + 1]);
 const FOOT0 = W('footL'), GROUND = -my, ANKLEZ = FOOT0.z;
@@ -65,7 +65,7 @@ function armTerms(pose, s) {
 function solveArm(pose, s, zBar, x0) {
   const set = x => { pose['upperarm' + s] = { x: x[0], z: k[s] * x[1] }; pose['forearm' + s] = { x: x[2], z: k[s] * x[3], tw: k[s] * x[4] }; pose['hand' + s] = { x: x[5], z: k[s] * x[6] }; };
   const f = x => { set(x); const t = armTerms(pose, s);
-    let c = ((t.gp.x - k[s] * GRIPX) ** 2 + (t.gp.z - zBar) ** 2) * 1e4 + 60 * (1 - t.ax.dot(new THREE.Vector3(k[s], 0, 0))) + 1.0 * (1 - t.pn.dot(BACK));
+    let c = ((t.gp.x - k[s] * GRIPX) ** 2 + (t.gp.z - zBar) ** 2) * 1e4 + 400 * (1 - t.ax.dot(new THREE.Vector3(k[s], 0, 0))) + 1.0 * (1 - t.pn.dot(BACK));
     c += 40 * (t.elbow - ELB) ** 2 + 1.5 * (x[5] ** 2 + x[6] ** 2);
     { const up = t.gp.y - (t.sh.y - 0.45); if (up > 0) c += 1e4 * up * up; }      // the bar hangs: hands well below the shoulders
     { const ua = t.el.clone().sub(t.sh); const ab = Math.asin(k[s] * ua.x / ua.length()) * r2d, lo = ABMIN - ab; if (lo > 0) c += 0.5 * lo * lo; }   // upper arm just off the chest (model limit)
@@ -78,7 +78,10 @@ function solveArm(pose, s, zBar, x0) {
 function zClear(P, y) {
   const R = BAR.r + GAP; let z = -1e9;
   for (let i = 0; i < nv; i++) { if (arms.has(i)) continue; const x = P[i*3], vy = P[i*3+1], vz = P[i*3+2]; if (Math.abs(x) > GRIPX - 0.03) continue;
-    const dy = vy - y; if (Math.abs(dy) >= R) continue; z = Math.max(z, vz + Math.sqrt(R * R - dy * dy)); }
+    const dy = vy - y;
+    // the bar slides down from above, so it cannot tuck in under an overhang (the knee cap): skin just above it counts too
+    if (dy >= R && dy < R + 0.04) { z = Math.max(z, vz); continue; }
+    if (Math.abs(dy) >= R) continue; z = Math.max(z, vz + Math.sqrt(R * R - dy * dy)); }
   return z;
 }
 let A = { L: [-0.05, 0.08, 0.0, 0.0, 0.0, 0.0, 0.0], R: [-0.05, 0.08, 0.0, 0.0, 0.0, 0.0, 0.0] };
