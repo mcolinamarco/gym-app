@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#262624">
+<title>Gear</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--bg:#262624;--ink:#E8E6DC;--mute:#A6A39A;--line:#3B3A36;--panel:#2E2D2A;--or:#D97757}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+.back{display:inline-block;color:var(--mute);text-decoration:none;font-size:13px;padding:4px 0;margin-bottom:6px}
+.back:hover{color:var(--ink)}
+.back:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 22px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.ph{flex:0 0 96px;height:64px;border-radius:10px;background:#fff;object-fit:contain;display:block}
+.ph.none{background:var(--bg);display:grid;place-items:center;color:#77756e;font-size:11px;text-align:center}
+.txt{flex:1}
+.name{font-size:16px}
+.meta{font-size:13px;color:var(--mute)}
+.mi{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mi b{display:block;font-size:18px;font-weight:500}
+.mi span{font-size:12px;color:var(--mute)}
+.mi.new b{color:var(--or);font-size:14px}
+.foot{color:#77756e;font-size:12px;margin-top:18px}
+@media(max-width:380px){.ph{flex-basis:72px;height:48px}}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">‹ Exercises</a>
+  <h1>Gear</h1>
+  <p class="sub" id="sub"></p>
+  <ul id="list"></ul>
+  <p class="foot">Miles from your Strava gear list, purchase dates from your order emails. Updated 6 Dec 2026.</p>
+</main>
+<script type="module">
+import { SHOES } from './src/gear/shoes.js';
+const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+const ul = document.getElementById('list');
+const total = SHOES.reduce((s, x) => s + x.miles, 0);
+document.getElementById('sub').textContent = `${SHOES.length} pairs, ${total.toLocaleString('en-US')} miles. Newest first.`;
+for (const s of SHOES) {
+  const li = document.createElement('li');
+  let ph;
+  if (s.photo) {
+    ph = document.createElement('img'); ph.className = 'ph'; ph.loading = 'lazy';
+    ph.src = `src/gear/photos/${s.photo}.jpg`; ph.alt = s.name + (s.colour ? ', ' + s.colour : '');
+  } else {
+    ph = document.createElement('div'); ph.className = 'ph none'; ph.textContent = 'No photo';
+  }
+  const txt = document.createElement('div'); txt.className = 'txt';
+  const name = document.createElement('div'); name.className = 'name'; name.textContent = s.name;
+  const meta = document.createElement('div'); meta.className = 'meta';
+  meta.textContent = [s.colour, s.bought ? 'Bought ' + fmt(s.bought) : 'Purchase date unknown'].filter(Boolean).join(' · ');
+  txt.append(name, meta);
+  const mi = document.createElement('div'); mi.className = 'mi' + (s.miles ? '' : ' new');
+  mi.innerHTML = s.miles ? `<b>${s.miles}</b><span>miles</span>` : '<b>New</b><span>in the box</span>';
+  li.append(ph, txt, mi); ul.append(li);
+}
+</script>
+</body>
+</html>
