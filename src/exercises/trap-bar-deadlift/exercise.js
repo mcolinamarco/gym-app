@@ -1,14 +1,14 @@
 // Trap bar deadlift, low handles, bumper plates. Measured from Alan Thrall "The Trap Bar Deadlift" (4:22-4:42 side, 5:20-5:40 front).
-// Keyframes come from tools/solve-trap-bar.mjs (table.js): knee/trunk curve from the video, balance and grip solved per frame.
+// Keyframes come from tools/fit-body.mjs (table.js): knee/trunk curve from the video, balance and grip solved per frame.
 import { makeTrapBar } from '../../core/props-trapbar.js';
-import { measuredGrip } from '../../core/hand-grip.js';
+import { handGrip } from '../../core/hand-grip.js';
 import { repDepth, repLength, sampleRep } from '../../core/motion.js';
 import { TRAPBAR } from './table.js';
 
 // tempo from the video: ~0.7 s standing at lockout, ~0.9 s down, a short reset with the plates on the floor, ~1.1 s up
 const TEMPO = [['Lockout', 0.7], ['Lowering', 0.9], ['Plates down', 0.5], ['Pulling', 1.1]];
-// fingers and thumbs from a measured real grasp fitted round the 29 mm handles (core/hand-grip.js)
-const GRIP = measuredGrip('handle29');
+// closed hands round the 29 mm handles (core/hand-grip.js)
+const GRIP = handGrip('handle29');
 
 export default {
   id: 'trap-bar-deadlift', name: 'Trap bar deadlift', style: 'Low handles', note: 'From Alan Thrall · plates on the floor at the bottom',

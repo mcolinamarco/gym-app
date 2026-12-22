@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf-8><title>wait</title><body style="margin:0"><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type=module>
+// Plain, evenly lit views for looking for faults (the page's own dark style hides them). See tools/review.mjs.
+import * as THREE from 'three'; const q = new URLSearchParams(location.search), V = THREE.Vector3, view = q.get('view') || 'body';
+const { Rig, decode } = await import('/src/core/rig.js'), { META, BODY } = await import('/src/core/body_c.js'), { EXERCISES } = await import('/src/exercises/index.js');
+const ex = (await EXERCISES.find(e => e.id === q.get('ex')).load()).default, rig = new Rig(META, decode(META, BODY)); ex.prepareRig?.(rig);
+const inst = ex.create(rig, new THREE.MeshStandardMaterial({ color: 0x5588cc, side: THREE.DoubleSide })), S = new THREE.Scene(); S.background = new THREE.Color(0xffffff);
+S.add(rig.root); for (const o of inst.placed) S.add(o); rig.mesh.material = new THREE.MeshStandardMaterial({ color: 0xd9a58a, roughness: .75 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({ color: 0xdddddd })); floor.rotation.x = -Math.PI / 2; S.add(floor);
+S.add(new THREE.AmbientLight(0xffffff, 1.1)); const L = new THREE.DirectionalLight(0xffffff, 2.5); S.add(L, L.target);
+const T = ex.tempo ? [0, ex.tempo[0][1] + ex.tempo[1][1] / 2, ex.tempo[0][1] + ex.tempo[1][1] + .01] : [0, ex.length * .21, ex.length * .7];
+const cols = view === 'body' ? 5 : 6, w = view === 'body' ? 380 : 330, h = view === 'body' ? 480 : 330, W = w * cols, Hh = h * 3;
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.setSize(W, Hh, false); R.setScissorTest(true);
+const shot = (r, c, target, dir, up, dist, fov, near = .01) => { const cam = new THREE.PerspectiveCamera(fov, w / h, near, 20); cam.position.copy(target).addScaledVector(dir.clone().normalize(), dist); cam.up.copy(up); cam.lookAt(target);
+  L.position.copy(cam.position).addScaledVector(up, dist * .8); L.target.position.copy(target); S.updateMatrixWorld(true); R.setViewport(c * w, Hh - (r + 1) * h, w, h); R.setScissor(c * w, Hh - (r + 1) * h, w, h); R.render(S, cam); };
+T.forEach((t, r) => { inst.update(t); S.updateMatrixWorld(true); const B = n => rig.bones[rig.bi[n]].getWorldPosition(new V()), Y = new V(0, 1, 0);
+  if (view === 'body') { const c = B('hips'); c.y = .88; [[0, .05, 1], [1, .15, 1], [1, .05, 0], [.8, .3, -1], [-1, .15, .8]].forEach((d, i) => shot(r, i, c, new V(...d), Y, 5.6, 21)); }
+  else ['L', 'R'].forEach((s, j) => { const k = B('f31' + s), u = k.clone().sub(B('hand' + s)).normalize(), a = B('f21' + s).sub(B('f51' + s)).normalize(), n = rig.palmNormal(s).applyQuaternion(rig.bones[rig.bi['hand' + s]].getWorldQuaternion(new THREE.Quaternion()));
+    if (view === 'hands') { const c = k.clone().lerp(B('f12' + s), .4), up = u.clone().negate(); shot(r, j * 3, c, n, up, .55, 26, .44); shot(r, j * 3 + 1, c, a, up, .55, 26, .44); shot(r, j * 3 + 2, c, n.clone().negate().addScaledVector(a, .4), up, .55, 26, .44); }
+    else { const e = B('forearm' + s), c = B('upperarm' + s).lerp(B('hand' + s), .55), k2 = s === 'L' ? 1 : -1; shot(r, j * 3, c, new V(k2 * .35, .1, 1), Y, 2, 24, 1.6); shot(r, j * 3 + 1, c, new V(k2, .1, .1), Y, 2, 24, 1.6); shot(r, j * 3 + 2, c, new V(k2 * .5, .2, -1), Y, 2, 24, 1.6); } });
+});
+document.title = 'ok';
+</script>

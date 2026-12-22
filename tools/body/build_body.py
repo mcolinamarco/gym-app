@@ -83,8 +83,6 @@ for b, lst in Wt.items():
 # metacarpal bones that fold into our hand bone, so when the thumb base turns its skin stays half behind and
 # stretches. Hand-bone weight on thumb skin moves to the thumb base bone, ramping in along the thumb from just
 # before its base joint, in proportion to how much the vertex already belongs to the thumb.
-import copy
-acc_legacy = copy.deepcopy(acc)
 def smooth(a, b, x):
     t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 for s in 'LR':
@@ -96,6 +94,30 @@ for s in 'LR':
         t = float((V[vi] - c) @ ax) / L
         move = wh * smooth(-0.25, 0.45, t) * min(1.0, (tw / tot) / 0.3)
         d[bh] = wh - move; d[b11] = d.get(b11, 0) + move
+
+# The ramp alone leaves neighbouring points with very different weights, which tears the skin when the thumb base
+# turns. Average the weights over mesh neighbours on the thumb ball and web until they change gradually.
+nbr = {}
+for g, f in faces:
+    if g != 'body': continue
+    for i in range(len(f)):
+        nbr.setdefault(f[i], set()).update((f[i - 1], f[(i + 1) % len(f)]))
+SMOOTH_IT = int(os.environ.get('THUMB_SMOOTH', '14'))
+for s in 'LR':
+    c = J['finger1-1.' + s + '____head']; m = J['finger1-2.' + s + '____head']; ax = m - c; L = np.linalg.norm(ax)
+    ids = [vi for vi in nbr if np.linalg.norm(V[vi] - (c + m) / 2) < 1.25 * L]
+    fade = {vi: 1 - smooth(0.8, 1.25, np.linalg.norm(V[vi] - (c + m) / 2) / L) for vi in ids}
+    for it in range(SMOOTH_IT):
+        new = {}
+        for vi in ids:
+            avg = {}; ns = nbr[vi]
+            for j in ns:
+                t = sum(acc[j].values())
+                for b, w in acc[j].items(): avg[b] = avg.get(b, 0) + w / t / len(ns)
+            t = sum(acc[vi].values()); k = 0.6 * fade[vi]; d = {b: (1 - k) * w / t for b, w in acc[vi].items()}
+            for b, w in avg.items(): d[b] = d.get(b, 0) + k * w
+            new[vi] = d
+        acc.update(new)
 
 # --- keep body + eyes ---
 keepg = {'body', 'helper-l-eye', 'helper-r-eye'}
@@ -125,30 +147,15 @@ for n, o in enumerate(used):
         SI[n, k] = b; SW[n, k] = w / t
 SWq = np.round(SW * 255).astype(np.uint8)
 SWq[:, 0] += (255 - SWq.sum(1)).astype(np.uint8)
-def quant(accd):
-    si = np.zeros((len(used), 4), np.uint8); swf = np.zeros((len(used), 4), np.float32)
-    for n, o in enumerate(used):
-        d = accd.get(o) or {headi: 1.0}
-        if n in eyeset: d = {headi: 1.0}
-        top = sorted(d.items(), key=lambda x: -x[1])[:4]; t = sum(w for _, w in top)
-        for k, (b, w) in enumerate(top): si[n, k] = b; swf[n, k] = w / t
-    q = np.round(swf * 255).astype(np.uint8); q[:, 0] += (255 - q.sum(1)).astype(np.uint8); return si, q
-SIL, SWL = quant(acc_legacy)
-legacyW = [[int(n)] + SIL[n].tolist() + SWL[n].tolist() for n in range(len(used)) if (SIL[n] != SI[n]).any() or (SWL[n] != SWq[n]).any()]
 flag = np.zeros(len(used), np.uint8); flag[list(eyeset)] = 1
 
-# The mesh is shifted by its own lowest point (P above), but the joints were shifted by the lowest point of ALL
-# geometry, including the joint-ground helper 27.5 mm below the feet, so every joint sat 27.5 mm above the mesh.
-# Finger and thumb joints now use the mesh's offset (their true MakeHuman places). Other joints keep the old
-# offset so approved exercises don't change; handRef keeps the hand bone's old rest direction for the same reason.
+# The mesh is shifted by its own lowest point (P above), so the joints must use the same offset. (Until v2 they
+# used the lowest point of ALL geometry, including the joint helper below the feet: every joint sat 25.8 mm high.)
 boff = V[used][:, 1].min() * 0.1
-def jo(n): return boff if n[0] == 'f' and n[1].isdigit() else off
-heads = [((J[KEEP[n][0] + '____head']) * 0.1 - [0, jo(n), 0]).round(5).tolist() for n in order]
-tails = [((J[KEEP[n][0] + '____tail']) * 0.1 - [0, jo(n), 0]).round(5).tolist() for n in order]
-handRef = {s: ((J['finger3-1.' + s + '____head']) * 0.1 - [0, off, 0]).round(5).tolist() for s in 'LR'}
-meta = {'tails': tails, 'license': 'Body, skeleton and skin weights from MakeHuman (CC0 1.0).',
-        'bones': order, 'handRef': handRef,
-        'legacyHands': {'shift': [0, round(float(boff - off), 6), 0], 'weights': legacyW}, 'parents': [bi[KEEP[n][1]] if KEEP[n][1] else -1 for n in order], 'heads': heads,
+heads = [((J[KEEP[n][0] + '____head']) * 0.1 - [0, boff, 0]).round(5).tolist() for n in order]
+tails = [((J[KEEP[n][0] + '____tail']) * 0.1 - [0, boff, 0]).round(5).tolist() for n in order]
+meta = {'tails': tails, 'license': 'Body, skeleton and skin weights from MakeHuman (CC0 1.0).', 'version': 2,
+        'bones': order, 'parents': [bi[KEEP[n][1]] if KEEP[n][1] else -1 for n in order], 'heads': heads,
         'nv': len(used), 'ni': int(idx.size), 'i32': idx.dtype == np.uint32}
 import io
 fh=io.BytesIO()

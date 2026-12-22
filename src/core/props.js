@@ -1,5 +1,6 @@
 // Dumbbell held in the right hand (opposite the stance leg).
 import * as THREE from 'three';
+import { gripMarker } from './hand-grip.js';
 export const DB = { handle: 0.14, hr: 0.016, head: 0.055, R: 0.06 }; // ~12 kg hex dumbbell, metres
 export function makeDumbbell(material) {
   const g = new THREE.Group();
@@ -13,16 +14,11 @@ export function makeDumbbell(material) {
   }
   return g;
 }
-// place the dumbbell in the closed right hand (bind-pose coordinates, parented to the hand bone)
+// put a dumbbell in the closed hand: its handle runs through the middle of the 'db32' grip
 export function attachGrip(rig, g, s = 'R') {
-  const H = n => rig.H[rig.bi[n]];
-  const hand = H('hand' + s), knuck = H('f31' + s);
-  const pn = rig.palmNormal(s);
-  const centre = hand.clone().lerp(knuck, 0.95).add(pn.clone().multiplyScalar(0.035));
-  const axis = H('f51' + s).clone().sub(H('f21' + s)).normalize();
-  g.position.copy(centre).sub(hand);
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
-  rig.bones[rig.bi['hand' + s]].add(g);
+  const m = gripMarker(rig, s, 'db32');
+  g.position.copy(m.position); g.quaternion.copy(m.quaternion).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)));
+  m.removeFromParent(); rig.bones[rig.bi['hand' + s]].add(g);
   return g;
 }
 // is a world point inside the dumbbell?

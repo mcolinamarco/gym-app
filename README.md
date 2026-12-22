@@ -17,7 +17,22 @@ No build step: it is a static site.
 - `src/exercises/index.js` is the list shown on the home page.
 - `vendor/three/` is three.js 0.160.0, served from the site so it doesn't depend on a CDN.
 - `tools/check.mjs` re-checks every exercise using the exact poses the app shows:
-  self-clipping, props, floor and balance.
+  self-clipping, props, floor, balance, and arms and hands (`tools/hands.mjs`: joint ranges, elbows that only hinge,
+  fingers through the palm, thumb pad toward the handle, grip contact, kinks in the movement).
+- `tools/review.mjs` draws evenly lit close-ups of the body, arms and hands. Look at them before showing anyone:
+  the page's dark style hides faults.
+
+## Body, hands and arms
+
+- `tools/body/build_body.py` builds `body_c.js` from the MakeHuman base mesh (CC0). It needs the MakeHuman data folder in
+  `MH_DATA` and the body settings in `CFG` (`mh/BUILD_COMMAND.txt` in the project's source zip).
+- `tools/solve-grip.mjs` closes the hand round each handle size (`grip-data.js`); `tools/solve-open-hands.mjs` lays the
+  open hand on the hip and the wall (`hand-rest-data.js`).
+- `tools/fit-body.mjs <earlier checkout> <exercise>` makes each `table.js`: legs and trunk from the earlier, video-measured
+  version, arms solved as real joints (`src/core/anatomy.js`). What each hand holds is in `tools/fit-settings.mjs`.
+  The tables here were made from commit 71de3a3, which also has the older per-exercise solvers.
+- `tools/check-earlier.mjs <checkout> <exercise>` runs the arm and hand checks on an earlier version.
+- `tools/build-preview.mjs <folder>` builds a review page with every exercise and hand close-ups.
 
 ## Checks
 

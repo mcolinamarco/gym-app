@@ -1,12 +1,13 @@
 // Seated calf raise, barbell on the knees, balls of the feet on a bumper plate. Measured from E3 Rehab.
 import * as THREE from 'three';
 import { makeBarbell, makeFloorPlate, makeBenchH } from '../../core/props-barbell.js';
+import { handGrip } from '../../core/hand-grip.js';
 import { repDepth, repLength, sampleRep } from '../../core/motion.js';
 import { CALF } from './table.js';
 
 // tempo from the video (about 0.3 s top, 2 s down, 0.5 s stretch, 1.5 s up)
 const TEMPO = [['Top', 0.3], ['Lowering', 2.0], ['Bottom stretch', 0.5], ['Rising', 1.5]];
-const GRIP = { L: true, R: true };
+const GRIP = handGrip('bar28');
 
 // Soleus mask (this exercise only for now; the shared rig has no soleus field):
 // back and both sides of the lower leg, below the gastrocnemius.
@@ -33,7 +34,6 @@ export function addSoleus(rig) {
 }
 
 export default {
-  legacyHands: true, // approved with the hand as it was before the measured-grip fix (see core/rig.js)
   id: 'seated-calf-raise', name: 'Seated calf raise', style: 'Barbell on the knees', note: 'From E3 Rehab reference · balls of the feet on a plate',
   aria: '3D figure for the seated calf raise. Drag to rotate, pinch or scroll to zoom.',
   legend: [['Soleus', 1], ['Gastrocnemius (less with the knee bent)', .4]],

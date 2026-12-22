@@ -21,13 +21,11 @@ export function decode(META, BODY) {
 export const MUSCLES = ['pec', 'abs1', 'abs2', 'abs3', 'obl', 'delt', 'bic', 'tri', 'fflex', 'fext',
   'trap', 'lat', 'erec', 'gmax', 'gmed', 'rf', 'vl', 'vm', 'add', 'ham', 'gastm', 'gastl', 'sol', 'tib'];
 
+const TWIST_N = 3;
+
 export class Rig {
-  // opt.legacyHands: the hand as it was before the measured-grip fix (finger joints 25.8 mm higher, original
-  // thumb skin weights), for exercises approved with it.
-  constructor(META, data, opt = {}) {
+  constructor(META, data) {
     this.meta = META; this.d = data;
-    const L = opt.legacyHands && META.legacyHands;
-    if (L) { data.si = data.si.slice(); data.sw = data.sw.slice(); for (const w of L.weights) for (let k = 0; k < 4; k++) { data.si[w[0] * 4 + k] = w[1 + k]; data.sw[w[0] * 4 + k] = w[5 + k]; } }
     const { pos, si, sw, idx, nv, flag } = data;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -37,7 +35,6 @@ export class Rig {
     this.geo = g;
     this.names = META.bones; this.bi = Object.fromEntries(this.names.map((n, i) => [n, i]));
     this.H = META.heads.map(V3); this.T = META.tails.map(V3);
-    if (L) META.bones.forEach((n, i) => { if (/^f\d\d[LR]$/.test(n)) { this.H[i].add(V3(L.shift)); this.T[i].add(V3(L.shift)); } });
     this.bones = this.names.map(n => { const b = new THREE.Bone(); b.name = n; return b; });
     this.parent = META.parents;
     this.bones.forEach((b, i) => { const p = this.parent[i]; if (p < 0) b.position.copy(this.H[i]); else { b.position.copy(this.H[i]).sub(this.H[p]); this.bones[p].add(b); } });
@@ -45,13 +42,15 @@ export class Rig {
     this.mesh = new THREE.SkinnedMesh(g, new THREE.MeshBasicMaterial());
     this.root.add(this.mesh); this.mesh.add(this.bones[0]);
     this.mesh.updateMatrixWorld(true);
-    this.skeleton = new THREE.Skeleton(this.bones); this.mesh.bind(this.skeleton);
-    this.mesh.frustumCulled = false;
     // child map / rest directions
     this.child = {};
     this.names.forEach((n, i) => { const p = this.parent[i]; if (p >= 0 && !this.child[this.names[p]]) this.child[this.names[p]] = n; });
     this.child.handL = 'f31L'; this.child.handR = 'f31R'; this.child.upperarmL = 'forearmL'; this.child.upperarmR = 'forearmR';
     this.child.thighL = 'shinL'; this.child.thighR = 'shinR'; this.child.shinL = 'footL'; this.child.shinR = 'footR';
+    this.splitTwist();
+    this.mesh.updateMatrixWorld(true);
+    this.skeleton = new THREE.Skeleton([...this.bones, ...this.twist.map(t => t.bone)]); this.mesh.bind(this.skeleton);
+    this.mesh.frustumCulled = false;
     this.dom = new Uint8Array(nv); for (let i = 0; i < nv; i++) this.dom[i] = si[i * 4];
     this.face = new Uint8Array(nv);
     for (let i = 0; i < nv; i++) if (flag[i] || this.dom[i] === this.bi.head) this.face[i] = 1;
@@ -59,11 +58,36 @@ export class Rig {
     this.buildNeutral();
     this.buildMasks();
   }
+  // Twist bones. Turning the palm turns the forearm gradually: nothing at the elbow, all of it at the wrist (the
+  // upper arm the same, from shoulder to elbow). Each of these limbs gets three extra skin bones that follow it but
+  // take 0, 1/3 and 2/3 of its twist; its skin is shared between them by distance along the limb. The posing bones
+  // (names, bones, dom) are unchanged, so exercises never see the extra bones.
+  splitTwist() {
+    this.twist = []; const { pos, si, sw, nv } = this.d, si2 = new Uint16Array(nv * 4), sw2 = new Float32Array(nv * 4), map = {};
+    for (const m of ['upperarmL', 'upperarmR', 'forearmL', 'forearmR']) {
+      const i = this.bi[m], ax = this.restDir(m), L = this.H[this.bi[this.child[m]]].distanceTo(this.H[i]);
+      map[i] = { ax, L, h: this.H[i], ids: [] };
+      for (let k = 0; k < TWIST_N; k++) { const b = new THREE.Bone(); b.name = `${m}_tw${k}`; b.position.copy(this.bones[i].position); this.bones[this.parent[i]].add(b);
+        map[i].ids.push(this.names.length + this.twist.length); this.twist.push({ bone: b, main: i, ax, frac: k / TWIST_N }); }
+      map[i].ids.push(i);
+    }
+    const v = new THREE.Vector3();
+    for (let n = 0; n < nv; n++) {
+      const inf = [];
+      for (let k = 0; k < 4; k++) { const w = sw[n * 4 + k] / 255, b = si[n * 4 + k], T = map[b]; if (!w) continue;
+        if (!T) { inf.push([b, w]); continue; }
+        const t = Math.min(1, Math.max(0, v.set(pos[n * 3], pos[n * 3 + 1], pos[n * 3 + 2]).sub(T.h).dot(T.ax) / T.L)) * TWIST_N, j = Math.min(TWIST_N - 1, Math.floor(t));
+        inf.push([T.ids[j], w * (1 - (t - j))], [T.ids[j + 1], w * (t - j)]); }
+      inf.sort((a, b) => b[1] - a[1]); inf.length = Math.min(4, inf.length); const sum = inf.reduce((a, x) => a + x[1], 0);
+      inf.forEach(([b, w], k) => { si2[n * 4 + k] = b; sw2[n * 4 + k] = w / sum; });
+    }
+    this.geo.setAttribute('skinIndex', new THREE.BufferAttribute(si2, 4)); this.geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw2, 4));
+  }
+  // twist (radians) of a limb bone about its own length, relative to the modelled (bind) pose
+  twistOf(i, ax) { const q = this.bones[i].quaternion; let a = 2 * Math.atan2(q.x * ax.x + q.y * ax.y + q.z * ax.z, q.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; return a; }
   restDir(n) {
     const i = this.bi[n], c = this.child[n];
-    // the hand bone keeps its original rest direction (META.handRef) so arm and wrist angles are unchanged
-    const ref = this.meta.handRef && /^hand[LR]$/.test(n) ? V3(this.meta.handRef[n.slice(-1)]) : null;
-    const end = ref || (c ? this.H[this.bi[c]] : this.T[i]);
+    const end = c ? this.H[this.bi[c]] : this.T[i];
     return end.clone().sub(this.H[i]).normalize();
   }
   // neutral world orientations (standing, arms at sides, palms toward thighs)
@@ -128,7 +152,7 @@ export class Rig {
       const mid = this.restDir('f31' + s).applyQuaternion(N['hand' + s]);
       const spread = { 2: 0.1, 3: 0, 4: 0.1, 5: 0.22 };
       const G = grip[s];
-      if (G && G.q) { // measured grip (hand-grip.js): bind-space rotations per finger bone, turned into this hand's neutral frame
+      if (G && G.q) { // a solved hand (hand-grip.js): bind-space rotations per finger bone, turned into this hand's neutral frame
         const Nh = N['hand' + s], Ni = Nh.clone().invert();
         for (const b in G.q) worldR[b + s] = Nh.clone().multiply(new Q().fromArray(G.q[b])).multiply(Ni);
         continue;
@@ -163,7 +187,12 @@ export class Rig {
       const Np = N[pn];
       this.bones[i].quaternion.copy(Np.clone().invert().multiply(worldR[n]).multiply(Nn));
     });
+    this.updateTwist();
     this.root.position.set(0, 0, 0); this.root.updateMatrixWorld(true);
+  }
+  updateTwist() {
+    const r = new THREE.Quaternion();
+    for (const t of this.twist) t.bone.quaternion.copy(this.bones[t.main].quaternion).multiply(r.setFromAxisAngle(t.ax, -(1 - t.frac) * this.twistOf(t.main, t.ax)));
   }
   // CPU-skinned positions (for checks and grounding)
   skinned(out) {

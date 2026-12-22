@@ -1,7 +1,7 @@
 // Romanian deadlift, two legs, barbell with one 450 mm bumper per side.
 // Keyframes from Alan Thrall "How To: Romanian DL" (side-on); stance, grip and arms from Alan's
 // "Stiff Leg Deadlift vs Romanian Deadlift" (front three-quarter). Per-frame thigh lean (balance), hands on the bar
-// and bar position come from tools/solve-rdl.mjs (table.js).
+// and bar position are in table.js (tools/fit-body.mjs).
 import { repLength, repDepth, sampleRep } from '../../core/motion.js';
 import { makeRdlBarbell } from './props.js';
 import { GRIP, CURL } from './poses.js';

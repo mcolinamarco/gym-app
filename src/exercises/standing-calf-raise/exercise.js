@@ -1,15 +1,17 @@
 // Standing single-leg calf raise: left foot on a flat bumper plate (heel off the back edge), dumbbell in the left hand,
-// right hand on a wall. Keyframes measured from E3 Rehab; balance, plate contact and wall hand from tools/solve-standing-calf.mjs.
+// right hand on a wall. Keyframes measured from E3 Rehab; balance, plate contact and wall hand in table.js (tools/fit-body.mjs).
 import { attachGrip } from '../../core/props.js';
 import { makeFloorPlate } from '../../core/props-barbell.js';
+import { handGrip } from '../../core/hand-grip.js';
 import { repDepth, repLength, sampleRep } from '../../core/motion.js';
 import { addSoleus } from '../seated-calf-raise/exercise.js';
 import { makeBigDumbbell, makeWall } from './props.js';
+import { FLAT_HAND } from '../../core/hand-rest-data.js';
 import { SCR } from './table.js';
 
 // tempo from the video (about 1.4 s up, 0.3 s at the top, 1 s down, 0.6 s in the stretch)
 const TEMPO = [['Top squeeze', 0.3], ['Lowering', 1.0], ['Bottom stretch', 0.6], ['Rising', 1.4]];
-const GRIP = { L: true };
+const GRIP = { ...handGrip('db32', 'L'), R: FLAT_HAND.R };
 
 export default {
   id: 'standing-calf-raise', name: 'Standing calf raise', style: 'Single leg, dumbbell, off a plate', note: 'From E3 Rehab reference · left leg working',

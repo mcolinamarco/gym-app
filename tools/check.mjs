@@ -1,10 +1,10 @@
 // Checks every exercise using the exact poses the app shows (same modules, same timing):
-// self-clipping, props (dumbbells, bench, barbell, plate), floor, and balance.
+// self-clipping, props (dumbbells, bench, barbell, plate), floor, balance, and arms and hands (hands.mjs).
 // Usage: npm run check            (all exercises)
 //        npm run check -- pogo-hops   (one exercise)
 // Optional: N=400 for more sample points (default 161 per loop).
 import * as THREE from 'three';
-import { measuredGripMarker } from '../src/core/hand-grip.js';
+import { gripMarker } from '../src/core/hand-grip.js';
 import { Rig, decode } from '../src/core/rig.js';
 import { BENCH, insideDB } from '../src/core/props.js';
 import { BAR, insideBar } from '../src/core/props-barbell.js';
@@ -12,6 +12,7 @@ import { insideRdlBar } from '../src/exercises/romanian-deadlift/props.js';
 import { LOAD as RDL_LOAD } from '../src/exercises/romanian-deadlift/poses.js';
 import { TRAP, insideTrapBar } from '../src/core/props-trapbar.js';
 import { check } from './qa.mjs';
+import { handChecks, kinks, KINK, summary } from './hands.mjs';
 import { insideBigDB, WALL } from '../src/exercises/standing-calf-raise/props.js';
 const { EXERCISES } = await import('../src/exercises/index.js');
 const { META, BODY } = await import('../src/core/body_c.js');
@@ -56,7 +57,7 @@ const EXTRA = {
     const v = new THREE.Vector3(); inst.dumbbells.R.getWorldPosition(v);
     const com = (z + v.z * W.wS * 0.15) / (W.wS * 1.15);
     let fs = 9; for (let i = 0; i < rig.d.nv; i++) if (/^(footL|toesL)$/.test(rig.names[rig.dom[i]])) fs = Math.min(fs, P[i * 3 + 1]);
-    return { problems: Math.abs(fs) > 0.002 ? 1 : 0, stanceSole: fs, comErr: com - (inst.footRef.z + 0.06) };
+    return { problems: Math.abs(fs) > 0.002 ? 1 : 0, stanceSole: fs, comErr: com - (inst.table.ankleZ + 0.06) };
   },
   'pogo-hops': (rig, inst, P, W, t) => {
     const contact = (t % 0.4) < inst.contactTime; if (!contact) return { problems: 0 };
@@ -140,19 +141,18 @@ let failed = 0;
 for (const entry of EXERCISES) {
   if (only && entry.id !== only) continue;
   const ex = (await entry.load()).default;
-  const rig = new Rig(META, decode(META, BODY), { legacyHands: !!ex.legacyHands }); if (ex.prepareRig) ex.prepareRig(rig);
+  const rig = new Rig(META, decode(META, BODY)); if (ex.prepareRig) ex.prepareRig(rig);
   const inst = ex.create(rig, mat);
   if (inst.bench) inst.benchZ0 = inst.bench.children[0].position.z + BENCH.len / 2; // front edge of the pad
   const W = areaWeights(rig), kind = ex.id.startsWith('split-squat') ? 'split-squat' : ex.id;
   const ctx = {};
   if (kind === 'trap-bar-deadlift') { // handle axis in each closed hand, as in the trap bar solver
     ctx.hand = new Uint8Array(rig.d.nv); for (let i = 0; i < rig.d.nv; i++) if (/^(hand|f\d\d)[LR]$/.test(rig.names[rig.dom[i]])) ctx.hand[i] = 1;
-    ctx.grip = { L: measuredGripMarker(rig, 'L', 'handle29'), R: measuredGripMarker(rig, 'R', 'handle29') };
+    ctx.grip = { L: gripMarker(rig, 'L', 'handle29'), R: gripMarker(rig, 'R', 'handle29') };
   }
-  if (kind === 'seated-calf-raise' || kind === 'romanian-deadlift') { // grip centre in each hand, as in the calf solver check
+  if (kind === 'seated-calf-raise' || kind === 'romanian-deadlift') { // bar axis in each closed hand
     ctx.hand = new Uint8Array(rig.d.nv); for (let i = 0; i < rig.d.nv; i++) if (/^(hand|f\d\d)[LR]$/.test(rig.names[rig.dom[i]])) ctx.hand[i] = 1;
-    ctx.grip = {}; for (const s of ['L', 'R']) { const H = n => rig.H[rig.bi[n]]; const pn = rig.palmNormal(s), ax = H('f51' + s).clone().sub(H('f21' + s)).normalize(), dir = H('f31' + s).clone().sub(H('hand' + s)).normalize(), sd = new THREE.Vector3().crossVectors(ax, pn).normalize(); const o = new THREE.Object3D(); o.position.copy(H('hand' + s).clone().lerp(H('f31' + s), 0.95).add(pn.clone().multiplyScalar(0.0335)).add(dir.multiplyScalar(0.015)).add(sd.multiplyScalar(s === 'L' ? -0.005 : 0.005))).sub(H('hand' + s)); rig.bones[rig.bi['hand' + s]].add(o); ctx.grip[s] = o; }
-    if (kind === 'romanian-deadlift') for (const s of ['L', 'R']) { ctx.grip[s].removeFromParent(); ctx.grip[s] = measuredGripMarker(rig, s, 'bar28'); }
+    ctx.grip = { L: gripMarker(rig, 'L', 'bar28'), R: gripMarker(rig, 'R', 'bar28') };
   }
   if (kind === 'romanian-deadlift') { // de Leva (1996, male) segment masses spread by skin area; feet at the top of the rep
     const SM = { trunk: .4346, headneck: .0694, upperarm: .0271, forearm: .0162, hand: .0061, thigh: .1416, shin: .0433, foot: .0137 };
@@ -164,6 +164,7 @@ for (const entry of EXERCISES) {
     inst.update(0); const P0 = rig.skinned(); let h = 9, tz = -9; for (let i = 0; i < nv; i++) if (/^(foot|toes)[LR]$/.test(rig.names[rig.dom[i]]) && P0[i*3+1] < 0.01) { h = Math.min(h, P0[i*3+2]); tz = Math.max(tz, P0[i*3+2]); }
     ctx.heelZ = h; ctx.toeZ = tz; ctx.midZ = (h + tz) / 2;
   }
+  const hands = handChecks(rig, inst, ex.id), faults = [];
   let bad = 0, self = 0, dbIn = 0, dbFloor = 9, floor = 9; const S = [];
   for (let j = 0; j < N; j++) {
     const t = j / N * ex.length, pose = inst.poseAt(t);
@@ -175,6 +176,7 @@ for (const entry of EXERCISES) {
     // world position as shown on the page
     inst.update(t); const P = rig.skinned(); let my = 9; for (let i = 1; i < P.length; i += 3) my = Math.min(my, P[i]); floor = Math.min(floor, my);
     const x = EXTRA[kind](rig, inst, P, W, t, ctx); n += x.problems; if (my < -0.001) n++;
+    const h = hands(P); faults.push(...h); n += h.length;
     S.push(x); if (n) { bad++; if (bad <= 3) console.log('   problem at', t.toFixed(3) + 's', JSON.stringify(x)); }
   }
   const line = [`${ex.id}: ${N} poses, poses with a problem: ${bad}`, `self-clipping verts ${self}`];
@@ -192,6 +194,8 @@ for (const entry of EXERCISES) {
       `centre of mass outside contact patch ${sum('out')} (max offset ${(mx('comX') * 1000).toFixed(1)} mm sideways, ${(mx('comZ') * 1000).toFixed(1)} mm fore-aft)`); }
   if (kind === 'romanian-deadlift') { const c = S.map(s => s.comMid); line.push(`bar ${S.reduce((a, s) => a + s.bar, 0)}, handInShaft ${S.reduce((a, s) => a + s.handInShaft, 0)}`, `bumpers lowest ${cm(Math.min(...S.map(s => s.plateFloor)))} above floor (bar ${cm(Math.min(...S.map(s => s.barY)))})`, `soles ${(Math.max(...S.map(s => s.flat)) * 1000).toFixed(1)} mm from the floor at most (heel and toe)`, `centre of mass ${cm(Math.min(...c))} to ${cm(Math.max(...c))} from mid-foot (foot ${cm(ctx.heelZ - ctx.midZ)} to ${cm(ctx.toeZ - ctx.midZ)})`, `grip centre max ${cm(Math.max(...S.map(s => s.gripOff)))} off the bar axis`); }
   if (kind === 'trap-bar-deadlift') line.push(`bar ${S.reduce((a, s) => a + s.bar, 0)}, hand in handle ${S.reduce((a, s) => a + s.handInHandle, 0)}`, `grip centre max ${cm(Math.max(...S.map(s => s.gripOff)))} off the handle axis`, `plates lowest ${(Math.min(...S.map(s => s.plateLow)) * 1000).toFixed(1)} mm`, `soles ${(Math.max(...S.map(s => Math.abs(s.sole))) * 1000).toFixed(1)} mm from the floor at most`, `centre of mass within ${cm(Math.max(...S.map(s => Math.abs(s.comErr))))} of mid-foot`);
-  console.log(line.join(' | ')); if (bad) failed++;
+  faults.push(...kinks(rig, inst, ex).filter(([, v]) => v > KINK).map(([n, v]) => ['kink in the path of ' + n, v]));
+  line.push('arms and hands: ' + (faults.length ? summary(faults).join(', ') : 'all joints in range, grip sound, no kinks'));
+  console.log(line.join(' | ')); if (bad || faults.length) failed++;
 }
 if (failed) { console.log(`\n${failed} exercise(s) have problems`); process.exit(1); } else console.log('\nAll checked exercises: no problems.');
