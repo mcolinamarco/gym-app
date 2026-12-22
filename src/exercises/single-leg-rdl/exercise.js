@@ -16,6 +16,7 @@ function armsAt(p) {
 }
 
 export default {
+  legacyHands: true, // approved with the hand as it was before the measured-grip fix (see core/rig.js)
   id: 'single-leg-rdl', name: 'Single-leg RDL', style: 'Left leg standing', note: 'Video keyframes from Mike Robertson · arms from Prehab Guys',
   aria: '3D figure for the single-leg Romanian deadlift. Drag to rotate, pinch or scroll to zoom.',
   legend: [['Hamstrings', 1], ['Glute max', 1], ['Glute med', 1], ['Adductors', .6], ['Lower back', .5]],

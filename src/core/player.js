@@ -41,7 +41,7 @@ export async function play(ex) {
   fillPage(ex);
   $('tO').textContent = (0).toFixed(digits) + 's';
   const { META, BODY } = await import('./body_c.js');
-  const rig = new Rig(META, decode(META, BODY));
+  const rig = new Rig(META, decode(META, BODY), { legacyHands: !!ex.legacyHands });
   if (ex.prepareRig) ex.prepareRig(rig);
   const v = createView($('c'), rig);
   const sk = skeleton(rig); v.S.add(sk); sk.visible = false;

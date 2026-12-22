@@ -7,7 +7,7 @@ import { BENCH } from '../src/core/props.js';
 const id = process.argv[2], file = `src/exercises/${id}/table.js`;
 const { META, BODY } = await import('../src/core/body_c.js');
 const { BSS } = await import(`../${file}`);
-const rig = new Rig(META, decode(META, BODY)); const GR = { L: true, R: true };
+const rig = new Rig(META, decode(META, BODY), { legacyHands: true }); const GR = { L: true, R: true };
 rig.apply({}, 0.55, GR); let P = rig.skinned(); let my = 1e9; for (let i = 1; i < P.length; i += 3) my = Math.min(my, P[i]);
 const ground = -my - BSS.ground, pad = ground + BSS.ground + BSS.benchShift + BENCH.top;
 const rear = []; for (let i = 0; i < rig.d.nv; i++) if (/^(footR|toesR)$/.test(rig.names[rig.dom[i]])) rear.push(i);

@@ -22,8 +22,12 @@ export const MUSCLES = ['pec', 'abs1', 'abs2', 'abs3', 'obl', 'delt', 'bic', 'tr
   'trap', 'lat', 'erec', 'gmax', 'gmed', 'rf', 'vl', 'vm', 'add', 'ham', 'gastm', 'gastl', 'sol', 'tib'];
 
 export class Rig {
-  constructor(META, data) {
+  // opt.legacyHands: the hand as it was before the measured-grip fix (finger joints 25.8 mm higher, original
+  // thumb skin weights), for exercises approved with it.
+  constructor(META, data, opt = {}) {
     this.meta = META; this.d = data;
+    const L = opt.legacyHands && META.legacyHands;
+    if (L) { data.si = data.si.slice(); data.sw = data.sw.slice(); for (const w of L.weights) for (let k = 0; k < 4; k++) { data.si[w[0] * 4 + k] = w[1 + k]; data.sw[w[0] * 4 + k] = w[5 + k]; } }
     const { pos, si, sw, idx, nv, flag } = data;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -33,6 +37,7 @@ export class Rig {
     this.geo = g;
     this.names = META.bones; this.bi = Object.fromEntries(this.names.map((n, i) => [n, i]));
     this.H = META.heads.map(V3); this.T = META.tails.map(V3);
+    if (L) META.bones.forEach((n, i) => { if (/^f\d\d[LR]$/.test(n)) { this.H[i].add(V3(L.shift)); this.T[i].add(V3(L.shift)); } });
     this.bones = this.names.map(n => { const b = new THREE.Bone(); b.name = n; return b; });
     this.parent = META.parents;
     this.bones.forEach((b, i) => { const p = this.parent[i]; if (p < 0) b.position.copy(this.H[i]); else { b.position.copy(this.H[i]).sub(this.H[p]); this.bones[p].add(b); } });
@@ -56,7 +61,9 @@ export class Rig {
   }
   restDir(n) {
     const i = this.bi[n], c = this.child[n];
-    const end = c ? this.H[this.bi[c]] : this.T[i];
+    // the hand bone keeps its original rest direction (META.handRef) so arm and wrist angles are unchanged
+    const ref = this.meta.handRef && /^hand[LR]$/.test(n) ? V3(this.meta.handRef[n.slice(-1)]) : null;
+    const end = ref || (c ? this.H[this.bi[c]] : this.T[i]);
     return end.clone().sub(this.H[i]).normalize();
   }
   // neutral world orientations (standing, arms at sides, palms toward thighs)
@@ -104,7 +111,8 @@ export class Rig {
     return ax;
   }
   // pose: { bone: {x, z, tw} } angles in radians about neutral world axes (x = flex/extend, z = side, tw = along the bone)
-  // plus pose.curl (0..1) for relaxed fingers
+  // plus pose.curl (0..1) for relaxed fingers. grip[s]: true = closed fist (default angles), or an object
+  // { ga: [knuckle, middle, end] finger curl, th: [swing, middle, end, base flex, bend-axis roll] thumb, gf: { 2..5: ga } per finger } to shape the hand around a bar.
   apply(pose = {}, curl = 0.55, grip = {}) {
     const Q = THREE.Quaternion, N = this.neutral, X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
     const worldR = {};
@@ -120,9 +128,14 @@ export class Rig {
       const mid = this.restDir('f31' + s).applyQuaternion(N['hand' + s]);
       const spread = { 2: 0.1, 3: 0, 4: 0.1, 5: 0.22 };
       const G = grip[s];
+      if (G && G.q) { // measured grip (hand-grip.js): bind-space rotations per finger bone, turned into this hand's neutral frame
+        const Nh = N['hand' + s], Ni = Nh.clone().invert();
+        for (const b in G.q) worldR[b + s] = Nh.clone().multiply(new Q().fromArray(G.q[b])).multiply(Ni);
+        continue;
+      }
       for (let f = 2; f <= 5; f++) {
         const ax = this.fingerAxis(s, f).applyQuaternion(N['hand' + s]);
-        if (G) { const ga = [1.2, 1.35, 0.75]; for (let j = 1; j <= 3; j++) worldR[`f${f}${j}${s}`] = new Q().setFromAxisAngle(ax, ga[j - 1]); continue; }
+        if (G) { const ga = (G.gf && G.gf[f]) || G.ga || [1.2, 1.35, 0.75]; for (let j = 1; j <= 3; j++) worldR[`f${f}${j}${s}`] = new Q().setFromAxisAngle(ax, ga[j - 1]); continue; }
         const fd = this.restDir(`f${f}1${s}`).applyQuaternion(N['hand' + s]);
         let sp = spread[f]; if (fd.clone().applyAxisAngle(pn, 0.05).angleTo(mid) > fd.angleTo(mid)) sp = -sp;
         for (let j = 1; j <= 3; j++) {
@@ -134,11 +147,12 @@ export class Rig {
       // thumb: swing it in toward the index finger (about the palm normal), then a light curl
       const th = this.H[this.bi['f11' + s]], tt = this.T[this.bi['f13' + s]], i2 = this.H[this.bi['f21' + s]];
       const tdir = tt.clone().sub(th).applyQuaternion(N['hand' + s]), toI = i2.clone().sub(th).applyQuaternion(N['hand' + s]);
-      let add = G ? 0.85 : 0.5; if (tdir.clone().applyAxisAngle(pn, 0.2).angleTo(toI) > tdir.angleTo(toI)) add = -add;
+      let add = G ? (G.th ? G.th[0] : 0.85) : 0.5; if (tdir.clone().applyAxisAngle(pn, 0.2).angleTo(toI) > tdir.angleTo(toI)) add = -add;
       const tax = this.fingerAxis(s, 1).applyQuaternion(N['hand' + s]);
-      worldR['f11' + s] = new Q().setFromAxisAngle(pn, add).multiply(new Q().setFromAxisAngle(tax, 0.25));
-      worldR['f12' + s] = new Q().setFromAxisAngle(tax, G ? 0.55 : 0.12 * curl * 1.5);
-      worldR['f13' + s] = new Q().setFromAxisAngle(tax, G ? 0.6 : 0.18 * curl * 1.5);
+      if (G && G.th && G.th[4]) tax.applyAxisAngle(this.restDir('f11' + s).applyQuaternion(N['hand' + s]), s === 'L' ? G.th[4] : -G.th[4]); // roll (mirrored on the right) the thumb's bend axis toward the little finger
+      worldR['f11' + s] = new Q().setFromAxisAngle(pn, add).multiply(new Q().setFromAxisAngle(tax, G && G.th && G.th[3] != null ? G.th[3] : 0.25));
+      worldR['f12' + s] = new Q().setFromAxisAngle(tax, G ? (G.th ? G.th[1] : 0.55) : 0.12 * curl * 1.5);
+      worldR['f13' + s] = new Q().setFromAxisAngle(tax, G ? (G.th ? G.th[2] : 0.6) : 0.18 * curl * 1.5);
     }
     this.names.forEach((n, i) => {
       const p = this.parent[i];
