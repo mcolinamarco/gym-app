@@ -1,5 +1,5 @@
 // Checks every exercise using the exact poses the app shows (same modules, same timing):
-// self-clipping, props (dumbbells, bench, barbell, plate), floor, balance, and arms and hands (hands.mjs).
+// self-clipping, props (dumbbells, bench, barbell, plate), floor, balance, arms and hands (hands.mjs), and shoulders (shoulders.mjs).
 // Usage: npm run check            (all exercises)
 //        npm run check -- pogo-hops   (one exercise)
 // Optional: N=400 for more sample points (default 161 per loop).
@@ -13,6 +13,7 @@ import { LOAD as RDL_LOAD } from '../src/exercises/romanian-deadlift/poses.js';
 import { TRAP, insideTrapBar } from '../src/core/props-trapbar.js';
 import { check } from './qa.mjs';
 import { handChecks, kinks, KINK, summary } from './hands.mjs';
+import { shoulderFaults } from './shoulders.mjs';
 import { insideBigDB, WALL } from '../src/exercises/standing-calf-raise/props.js';
 const { EXERCISES } = await import('../src/exercises/index.js');
 const { META, BODY } = await import('../src/core/body_c.js');
@@ -176,7 +177,7 @@ for (const entry of EXERCISES) {
     // world position as shown on the page
     inst.update(t); const P = rig.skinned(); let my = 9; for (let i = 1; i < P.length; i += 3) my = Math.min(my, P[i]); floor = Math.min(floor, my);
     const x = EXTRA[kind](rig, inst, P, W, t, ctx); n += x.problems; if (my < -0.001) n++;
-    const h = hands(P); faults.push(...h); n += h.length;
+    const h = hands(P); if (j % 4 === 0) h.push(...shoulderFaults(rig, P)); faults.push(...h); n += h.length;
     S.push(x); if (n) { bad++; if (bad <= 3) console.log('   problem at', t.toFixed(3) + 's', JSON.stringify(x)); }
   }
   const line = [`${ex.id}: ${N} poses, poses with a problem: ${bad}`, `self-clipping verts ${self}`];
@@ -195,7 +196,7 @@ for (const entry of EXERCISES) {
   if (kind === 'romanian-deadlift') { const c = S.map(s => s.comMid); line.push(`bar ${S.reduce((a, s) => a + s.bar, 0)}, handInShaft ${S.reduce((a, s) => a + s.handInShaft, 0)}`, `bumpers lowest ${cm(Math.min(...S.map(s => s.plateFloor)))} above floor (bar ${cm(Math.min(...S.map(s => s.barY)))})`, `soles ${(Math.max(...S.map(s => s.flat)) * 1000).toFixed(1)} mm from the floor at most (heel and toe)`, `centre of mass ${cm(Math.min(...c))} to ${cm(Math.max(...c))} from mid-foot (foot ${cm(ctx.heelZ - ctx.midZ)} to ${cm(ctx.toeZ - ctx.midZ)})`, `grip centre max ${cm(Math.max(...S.map(s => s.gripOff)))} off the bar axis`); }
   if (kind === 'trap-bar-deadlift') line.push(`bar ${S.reduce((a, s) => a + s.bar, 0)}, hand in handle ${S.reduce((a, s) => a + s.handInHandle, 0)}`, `grip centre max ${cm(Math.max(...S.map(s => s.gripOff)))} off the handle axis`, `plates lowest ${(Math.min(...S.map(s => s.plateLow)) * 1000).toFixed(1)} mm`, `soles ${(Math.max(...S.map(s => Math.abs(s.sole))) * 1000).toFixed(1)} mm from the floor at most`, `centre of mass within ${cm(Math.max(...S.map(s => Math.abs(s.comErr))))} of mid-foot`);
   faults.push(...kinks(rig, inst, ex).filter(([, v]) => v > KINK).map(([n, v]) => ['kink in the path of ' + n, v]));
-  line.push('arms and hands: ' + (faults.length ? summary(faults).join(', ') : 'all joints in range, grip sound, no kinks'));
+  line.push('arms, shoulders and hands: ' + (faults.length ? summary(faults).join(', ') : 'all joints in range, shoulders smooth, grip sound, no kinks'));
   console.log(line.join(' | ')); if (bad || faults.length) failed++;
 }
 if (failed) { console.log(`\n${failed} exercise(s) have problems`); process.exit(1); } else console.log('\nAll checked exercises: no problems.');

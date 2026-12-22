@@ -79,6 +79,16 @@ for b, lst in Wt.items():
     for vi, w in lst:
         d = acc.setdefault(vi, {}); d[nb] = d.get(nb, 0) + w
 
+# --- shoulder girdle: the collarbone's skin is part of 'chest' and the shoulder's part of 'upperarm' above. Keep the
+# shares, so that rig.js can hand them to bones that lift with the arm (a welded shoulder dents when the arm is raised).
+girdle = {}
+for k, name in enumerate(('clavicle.', 'shoulder01.')):
+    for s in 'LR':
+        for vi, w in Wt[name + s]:
+            if (V[vi][0] >= 0) == (s == 'L'): girdle.setdefault(vi, [0, 0])[k] += w
+def share(o, b, k): return round(255 * min(1.0, girdle[o][k] / acc0[o][b])) if o in girdle and acc0.get(o, {}).get(b) else 0
+acc0 = {vi: dict(d) for vi, d in acc.items()}
+
 # --- thumb skin: the 163-bone rig weights the thumb's metacarpal skin about half to its own bone and half to
 # metacarpal bones that fold into our hand bone, so when the thumb base turns its skin stays half behind and
 # stretches. Hand-bone weight on thumb skin moves to the thumb base bone, ramping in along the thumb from just
@@ -147,6 +157,7 @@ for n, o in enumerate(used):
         SI[n, k] = b; SW[n, k] = w / t
 SWq = np.round(SW * 255).astype(np.uint8)
 SWq[:, 0] += (255 - SWq.sum(1)).astype(np.uint8)
+GW = np.array([[share(o, bi['chest'], 0), share(o, bi['upperarm' + ('L' if V[o][0] >= 0 else 'R')], 1)] for o in used], np.uint8)
 flag = np.zeros(len(used), np.uint8); flag[list(eyeset)] = 1
 
 # The mesh is shifted by its own lowest point (P above), so the joints must use the same offset. (Until v2 they
@@ -154,14 +165,14 @@ flag = np.zeros(len(used), np.uint8); flag[list(eyeset)] = 1
 boff = V[used][:, 1].min() * 0.1
 heads = [((J[KEEP[n][0] + '____head']) * 0.1 - [0, boff, 0]).round(5).tolist() for n in order]
 tails = [((J[KEEP[n][0] + '____tail']) * 0.1 - [0, boff, 0]).round(5).tolist() for n in order]
-meta = {'tails': tails, 'license': 'Body, skeleton and skin weights from MakeHuman (CC0 1.0).', 'version': 2,
+meta = {'tails': tails, 'license': 'Body, skeleton and skin weights from MakeHuman (CC0 1.0).', 'version': 3, 'collar': [((J['clavicle.' + s + '____head']) * 0.1 - [0, boff, 0]).round(5).tolist() for s in 'LR'],
         'bones': order, 'parents': [bi[KEEP[n][1]] if KEEP[n][1] else -1 for n in order], 'heads': heads,
         'nv': len(used), 'ni': int(idx.size), 'i32': idx.dtype == np.uint32}
 import io
 fh=io.BytesIO()
 if 1:
     fh.write(P.astype(np.float32).tobytes()); fh.write(SI.tobytes()); fh.write(SWq.tobytes()); fh.write(flag.tobytes())
-    fh.write(idx.tobytes())
+    fh.write(idx.tobytes()); fh.write(GW.tobytes())
 import base64
 open(OUT,'w').write('export const META='+json.dumps(meta)+';\nexport const BODY="'+base64.b64encode(fh.getvalue()).decode()+'";\n')
 print(OUT, P[:,1].max())

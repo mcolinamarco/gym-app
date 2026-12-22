@@ -57,7 +57,7 @@ function arm(s, p, chest) {
   const qu = chest.q.clone().multiply(N[par(n)].clone().invert()).multiply(new Q().setFromAxisAngle(X, p[0])).multiply(new Q().setFromAxisAngle(Z, k * p[1])).multiply(N[n]).multiply(new Q().setFromAxisAngle(F.u, k * p[2]));
   const qf = qu.clone().multiply(new Q().setFromAxisAngle(F.hinge, p[3] - F.bend0)).multiply(new Q().setFromAxisAngle(F.f, k * p[4]));
   const qh = qf.clone().multiply(new Q().setFromAxisAngle(F.flexAx, p[5])).multiply(new Q().setFromAxisAngle(F.sideAx, p[6]));
-  const S = at(chest.m, H('upperarm' + s)), E = H('forearm' + s).clone().sub(H('upperarm' + s)).applyQuaternion(qu).add(S), Wr = H('hand' + s).clone().sub(H('forearm' + s)).applyQuaternion(qf).add(E);
+  const S = at(chest.m, rig.shoulderAt(s, F.u.clone().applyQuaternion(chest.q.clone().invert().multiply(qu)))), E = H('forearm' + s).clone().sub(H('upperarm' + s)).applyQuaternion(qu).add(S), Wr = H('hand' + s).clone().sub(H('forearm' + s)).applyQuaternion(qf).add(E);
   return { qu, qf, qh, S, E, W: Wr };
 }
 const soft = (v, lo, hi, w) => (v < lo ? v - lo : v > hi ? v - hi : 0) / w;

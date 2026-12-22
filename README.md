@@ -26,6 +26,8 @@ No build step: it is a static site.
 
 - `tools/body/build_body.py` builds `body_c.js` from the MakeHuman base mesh (CC0). It needs the MakeHuman data folder in
   `MH_DATA` and the body settings in `CFG` (`mh/BUILD_COMMAND.txt` in the project's source zip).
+- The shoulder: `rig.js` hangs each arm from a collarbone that lifts and draws back as the arm is raised, by itself
+  (exercises still pose the arm relative to the chest). `tools/shoulders.mjs` checks that the shoulder has no dent.
 - `tools/solve-grip.mjs` closes the hand round each handle size (`grip-data.js`); `tools/solve-open-hands.mjs` lays the
   open hand on the hip and the wall (`hand-rest-data.js`).
 - `tools/fit-body.mjs <earlier checkout> <exercise>` makes each `table.js`: legs and trunk from the earlier, video-measured

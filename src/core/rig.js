@@ -14,14 +14,20 @@ export function decode(META, BODY) {
   const si = new Uint8Array(buf, o, nv * 4); o += nv * 4;
   const sw = new Uint8Array(buf, o, nv * 4); o += nv * 4;
   const flag = new Uint8Array(buf, o, nv); o += nv;
-  const idx = META.i32 ? new Uint32Array(buf, o, META.ni) : new Uint16Array(buf, o, META.ni);
-  return { pos, si, sw, flag, idx, nv };
+  const idx = META.i32 ? new Uint32Array(buf, o, META.ni) : new Uint16Array(buf, o, META.ni); o += META.ni * (META.i32 ? 4 : 2);
+  const girdle = new Uint8Array(buf, o, nv * 2);   // per vertex: collarbone's share of its chest weight, shoulder's share of its upper-arm weight
+  return { pos, si, sw, flag, idx, nv, girdle };
 }
 
 export const MUSCLES = ['pec', 'abs1', 'abs2', 'abs3', 'obl', 'delt', 'bic', 'tri', 'fflex', 'fext',
   'trap', 'lat', 'erec', 'gmax', 'gmed', 'rf', 'vl', 'vm', 'add', 'ham', 'gastm', 'gastl', 'sol', 'tib'];
 
-const TWIST_N = 3;
+const TWIST_N = 3, DEG = Math.PI / 180;
+
+// how far the shoulder rises with the arm overhead, by the direction the arm is raised, and how far it draws back (deg)
+// where the shoulder's skin changes hands, in metres along the arm from the joint: cap to arm, collarbone to cap
+const R0 = -0.05, R1 = 0.05, C0 = -0.09, C1 = -0.01;
+const LIFT = { side: 10, front: 6, back: 5, draw: 8 };
 
 export class Rig {
   constructor(META, data) {
@@ -47,9 +53,10 @@ export class Rig {
     this.names.forEach((n, i) => { const p = this.parent[i]; if (p >= 0 && !this.child[this.names[p]]) this.child[this.names[p]] = n; });
     this.child.handL = 'f31L'; this.child.handR = 'f31R'; this.child.upperarmL = 'forearmL'; this.child.upperarmR = 'forearmR';
     this.child.thighL = 'shinL'; this.child.thighR = 'shinR'; this.child.shinL = 'footL'; this.child.shinR = 'footR';
+    this.addGirdle();
     this.splitTwist();
     this.mesh.updateMatrixWorld(true);
-    this.skeleton = new THREE.Skeleton([...this.bones, ...this.twist.map(t => t.bone)]); this.mesh.bind(this.skeleton);
+    this.skeleton = new THREE.Skeleton([...this.bones, ...this.twist.map(t => t.bone), ...['L', 'R'].flatMap(s => [this.collar[s].bone, this.collar[s].cap])]); this.mesh.bind(this.skeleton);
     this.mesh.frustumCulled = false;
     this.dom = new Uint8Array(nv); for (let i = 0; i < nv; i++) this.dom[i] = si[i * 4];
     this.face = new Uint8Array(nv);
@@ -58,24 +65,51 @@ export class Rig {
     this.buildNeutral();
     this.buildMasks();
   }
+  // Shoulder girdle. The arm hangs from a collarbone that lifts and draws back as the arm is raised, so the whole
+  // shoulder rises with it. 'cap' carries the skin over the joint and turns half as far as the arm. Both follow the
+  // arm by themselves: exercises pose the upper arm relative to the chest, as if they weren't there.
+  addGirdle() {
+    this.collar = {};
+    ['L', 'R'].forEach((s, k) => { const i = this.bi['upperarm' + s], at = V3(this.meta.collar[k]), arm = this.bones[i], bone = new THREE.Bone(), cap = new THREE.Bone(); bone.name = 'collar' + s; cap.name = 'cap' + s;
+      bone.position.copy(at).sub(this.H[this.bi.chest]); arm.position.copy(this.H[i]).sub(at); cap.position.copy(arm.position); this.bones[this.bi.chest].add(bone); bone.add(arm, cap); this.collar[s] = { bone, cap, at }; });
+  }
+  // Collarbone turn for an upper arm pointing along dir (chest frame). Bone-pin measurements (Ludewig 2009): over a full
+  // raise the collarbone lifts about 6 deg and draws back about 16, more to the side than to the front, while the
+  // shoulder blade tips up about 39. There is no separate shoulder blade here, so its lift is added to the collarbone's.
+  collarTurn(s, dir) {
+    const k = s === 'L' ? 1 : -1, e = Math.acos(Math.max(-1, Math.min(1, -dir.y))) / DEG, h = Math.hypot(dir.x, dir.z) || 1, side = Math.max(0, k * dir.x / h), front = Math.max(0, dir.z / h), up = ss(15, 110, e);
+    const lift = up * (LIFT.back + (LIFT.side - LIFT.back) * side * side + (LIFT.front - LIFT.back) * front * front), back = up * LIFT.draw * side * side;
+    return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), k * back * DEG).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), k * lift * DEG));
+  }
+  // where the shoulder joint is (modelled coordinates, chest unturned) for an upper arm pointing along dir
+  shoulderAt(s, dir) { const c = this.collar[s]; return this.H[this.bi['upperarm' + s]].clone().sub(c.at).applyQuaternion(this.collarTurn(s, dir)).add(c.at); }
+  updateGirdle() {
+    for (const s of ['L', 'R']) { const c = this.collar[s], b = this.bones[this.bi['upperarm' + s]], ax = this.restDir('upperarm' + s); c.bone.quaternion.copy(this.collarTurn(s, ax.clone().applyQuaternion(b.quaternion)));
+      b.quaternion.premultiply(c.bone.quaternion.clone().invert()); c.cap.quaternion.identity().slerp(new THREE.Quaternion().setFromUnitVectors(ax, ax.clone().applyQuaternion(b.quaternion)), 0.5); }
+  }
   // Twist bones. Turning the palm turns the forearm gradually: nothing at the elbow, all of it at the wrist (the
   // upper arm the same, from shoulder to elbow). Each of these limbs gets three extra skin bones that follow it but
   // take 0, 1/3 and 2/3 of its twist; its skin is shared between them by distance along the limb. The posing bones
   // (names, bones, dom) are unchanged, so exercises never see the extra bones.
   splitTwist() {
-    this.twist = []; const { pos, si, sw, nv } = this.d, si2 = new Uint16Array(nv * 4), sw2 = new Float32Array(nv * 4), map = {};
+    this.twist = []; const { pos, si, sw, nv, girdle } = this.d, si2 = new Uint16Array(nv * 4), sw2 = new Float32Array(nv * 4), map = {};
     for (const m of ['upperarmL', 'upperarmR', 'forearmL', 'forearmR']) {
       const i = this.bi[m], ax = this.restDir(m), L = this.H[this.bi[this.child[m]]].distanceTo(this.H[i]);
       map[i] = { ax, L, h: this.H[i], ids: [] };
-      for (let k = 0; k < TWIST_N; k++) { const b = new THREE.Bone(); b.name = `${m}_tw${k}`; b.position.copy(this.bones[i].position); this.bones[this.parent[i]].add(b);
+      for (let k = 0; k < TWIST_N; k++) { const b = new THREE.Bone(); b.name = `${m}_tw${k}`; b.position.copy(this.bones[i].position); this.bones[i].parent.add(b);
         map[i].ids.push(this.names.length + this.twist.length); this.twist.push({ bone: b, main: i, ax, frac: k / TWIST_N }); }
       map[i].ids.push(i);
     }
-    const v = new THREE.Vector3();
+    const v = new THREE.Vector3(), first = this.names.length + this.twist.length, chest = this.bi.chest, arm = [this.bi.upperarmL, this.bi.upperarmR];
     for (let n = 0; n < nv; n++) {
-      const inf = [];
-      for (let k = 0; k < 4; k++) { const w = sw[n * 4 + k] / 255, b = si[n * 4 + k], T = map[b]; if (!w) continue;
-        if (!T) { inf.push([b, w]); continue; }
+      const inf = [], add = (b, w) => { const e = inf.find(x => x[0] === b); if (e) e[1] += w; else if (w) inf.push([b, w]); }, own = first + (pos[n * 3] >= 0 ? 0 : 2);   // this side's collarbone; its cap is the next one
+      for (let k = 0; k < 4; k++) { let w = sw[n * 4 + k] / 255; const b = si[n * 4 + k], T = map[b]; if (!w) continue;
+        if (b === chest) { const g = girdle[n * 2] / 255; add(own, w * g); w *= 1 - g; }
+        else if (arm.includes(b)) { // the arm bone moves only skin beyond the joint; on the neck side of it the skin belongs to the shoulder, then the collarbone
+          const u = v.set(pos[n * 3], pos[n * 3 + 1], pos[n * 3 + 2]).sub(T.h).dot(T.ax), own1 = w * (1 - girdle[n * 2 + 1] / 255) * ss(R0, R1, u), c = (w - own1) * ss(C0, C1, u);
+          add(own + 1, c); add(own, w - own1 - c); w = own1; }
+        if (!w) continue;
+        if (!T) { add(b, w); continue; }
         const t = Math.min(1, Math.max(0, v.set(pos[n * 3], pos[n * 3 + 1], pos[n * 3 + 2]).sub(T.h).dot(T.ax) / T.L)) * TWIST_N, j = Math.min(TWIST_N - 1, Math.floor(t));
         inf.push([T.ids[j], w * (1 - (t - j))], [T.ids[j + 1], w * (t - j)]); }
       inf.sort((a, b) => b[1] - a[1]); inf.length = Math.min(4, inf.length); const sum = inf.reduce((a, x) => a + x[1], 0);
@@ -187,7 +221,7 @@ export class Rig {
       const Np = N[pn];
       this.bones[i].quaternion.copy(Np.clone().invert().multiply(worldR[n]).multiply(Nn));
     });
-    this.updateTwist();
+    this.updateGirdle(); this.updateTwist();
     this.root.position.set(0, 0, 0); this.root.updateMatrixWorld(true);
   }
   updateTwist() {

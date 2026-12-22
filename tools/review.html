@@ -17,7 +17,8 @@ const shot = (r, c, target, dir, up, dist, fov, near = .01) => { const cam = new
 T.forEach((t, r) => { inst.update(t); S.updateMatrixWorld(true); const B = n => rig.bones[rig.bi[n]].getWorldPosition(new V()), Y = new V(0, 1, 0);
   if (view === 'body') { const c = B('hips'); c.y = .88; [[0, .05, 1], [1, .15, 1], [1, .05, 0], [.8, .3, -1], [-1, .15, .8]].forEach((d, i) => shot(r, i, c, new V(...d), Y, 5.6, 21)); }
   else ['L', 'R'].forEach((s, j) => { const k = B('f31' + s), u = k.clone().sub(B('hand' + s)).normalize(), a = B('f21' + s).sub(B('f51' + s)).normalize(), n = rig.palmNormal(s).applyQuaternion(rig.bones[rig.bi['hand' + s]].getWorldQuaternion(new THREE.Quaternion()));
-    if (view === 'hands') { const c = k.clone().lerp(B('f12' + s), .4), up = u.clone().negate(); shot(r, j * 3, c, n, up, .55, 26, .44); shot(r, j * 3 + 1, c, a, up, .55, 26, .44); shot(r, j * 3 + 2, c, n.clone().negate().addScaledVector(a, .4), up, .55, 26, .44); }
+    if (view === 'shoulders') { const c = B('upperarm' + s), k2 = s === 'L' ? 1 : -1; shot(r, j * 3, c, new V(k2 * .3, .25, 1), Y, 1.6, 20, .3); shot(r, j * 3 + 1, c, new V(k2 * .7, .9, .1), Y, 1.6, 20, .3); shot(r, j * 3 + 2, c, new V(k2 * .1, .2, -1), Y, 1.6, 20, .3); }
+    else if (view === 'hands') { const c = k.clone().lerp(B('f12' + s), .4), up = u.clone().negate(); shot(r, j * 3, c, n, up, .55, 26, .44); shot(r, j * 3 + 1, c, a, up, .55, 26, .44); shot(r, j * 3 + 2, c, n.clone().negate().addScaledVector(a, .4), up, .55, 26, .44); }
     else { const e = B('forearm' + s), c = B('upperarm' + s).lerp(B('hand' + s), .55), k2 = s === 'L' ? 1 : -1; shot(r, j * 3, c, new V(k2 * .35, .1, 1), Y, 2, 24, 1.6); shot(r, j * 3 + 1, c, new V(k2, .1, .1), Y, 2, 24, 1.6); shot(r, j * 3 + 2, c, new V(k2 * .5, .2, -1), Y, 2, 24, 1.6); } });
 });
 document.title = 'ok';
