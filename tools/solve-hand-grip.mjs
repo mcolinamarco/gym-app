@@ -13,7 +13,7 @@ import { gripFromRef as gfr, handFrame } from '../src/core/hand-grip.js';
 // thumb end joint bent 25 deg toward the pad: the mean of the measured grasps whose thumb tip curls round the object
 // (0, 2, 4: 21-30 deg); the picked grasp holds it bent backward 37 deg, which looks wrong round a bar (Miguel, 2026-11-29)
 const THUMB_IP = 0.14;   // rad about the rig's end-joint hinge = 25 deg from straight
-const PADMAX = +(process.env.PADMAX ?? 30);
+const PADMAX = +(process.env.PADMAX ?? 35);
 const ONLY = process.env.GRASP != null ? +process.env.GRASP : null;
 const gripFromRef = (rig, s, j, k, turn) => gfr(rig, s, j, k, turn, { thumbIP: THUMB_IP });
 const { META, BODY } = await import('../src/core/body_c.js');
@@ -105,23 +105,30 @@ function fit(ref, r, cu, tilt) {
   // that it rests on the bar or the index finger without entering them, with its pad facing the bar. (Turning it
   // round the bar axis alone, as before, left the pad facing sideways: Miguel 2026-11-29, "thumb rotated".)
   const toTurn = x => { const n = Math.hypot(x[0], x[1], x[2]); return n < 1e-6 ? null : [[x[0] / n, x[1] / n, x[2] / n], n]; };
-  const padAng = (x) => {   // angle between the way the thumb end bends (its pad side) and the way to the bar axis
-    const kk = { ...k, 1: x[3] }, t = toTurn(x);
-    rig.apply({}, 0.55, { [s]: { q: gfr(rig, s, ref.joints, kk, t, { thumbIP: THUMB_IP + 0.2 }) } }); rig.root.updateMatrixWorld(true); const t1 = joints().f13[1];
-    rig.apply({}, 0.55, { [s]: { q: gfr(rig, s, ref.joints, kk, t, { thumbIP: THUMB_IP }) } }); rig.root.updateMatrixWorld(true); const J2 = joints(), t0 = J2.f13[1];
-    const pad = sub(t1, t0), m = J2.f13[0].map((v, i) => 0.4 * v + 0.6 * t0[i]); const d = sub(c, m), al = dot(d, ax); const tb = d.map((v, i) => v - ax[i] * al);
-    return Math.acos(Math.max(-1, Math.min(1, dot(pad, tb) / Math.hypot(...pad) / Math.hypot(...tb)))) * 180 / Math.PI;
-  };
+  // pad side of a thumb segment from the skin itself: the flesh of a finger segment sits on the pad side of its bone
+  // (the bone runs close to the nail), so the cross-section's centre is offset toward the pad. Hinge conventions
+  // can't flip this. Returns the worse of the two thumb segments' angles between pad and the way to the bar axis.
+  const padNow = () => { const J2 = joints(); let worst = 0;
+    for (const g of ['f12', 'f13']) { const [h, t] = J2[g], d = sub(t, h), L = Math.hypot(...d), ad = d.map(x => x / L); const cen = [0, 0, 0]; let n = 0;
+      for (const i of grp[g]) { const v = sub(L3(i), h), x = dot(v, ad); if (x < 0.25 * L || x > 0.75 * L) continue; for (let j = 0; j < 3; j++) cen[j] += v[j] - ad[j] * x; n++; }
+      const m = h.map((v, i) => v + d[i] * 0.5); let tb = sub(c, m); const al = dot(tb, ax); tb = tb.map((v, i) => v - ax[i] * al); const at = dot(tb, ad); tb = tb.map((v, i) => v - ad[i] * at);
+      worst = Math.max(worst, Math.acos(Math.max(-1, Math.min(1, dot(cen, tb) / Math.hypot(...cen) / Math.hypot(...tb)))) * 180 / Math.PI); }
+    return worst; };
+  const padAng = x => { skinHand(gripFromRef(rig, s, ref.joints, { ...k, 1: x[3] }, toTurn(x))); return padNow(); };
   const cost = x => {
     if (x[3] < 0.3 || x[3] > 1.8) return 1e6;
     const pa = padAng(x); skinHand(gripFromRef(rig, s, ref.joints, { ...k, 1: x[3] }, toTurn(x))); const h = thumbHit() * 1000;
     let f = 30 * (x[0] ** 2 + x[1] ** 2 + x[2] ** 2) + 3 * (x[3] - 1) ** 2;
     if (h < 1.5) f += 20 * (1.5 - h) ** 2; if (h > 3) f += 2 * (h - 3) ** 2;
-    if (pa > PADMAX) f += ((pa - PADMAX) / 5) ** 2;
+    if (pa > PADMAX) f += ((pa - PADMAX) / 2) ** 2;
     return f;
   };
   let best = { x: [0, 0, 0, 1], f: cost([0, 0, 0, 1]) };
-  for (const x0 of [[0, 0, 0, 1], [ax[0] * 0.4, ax[1] * 0.4, ax[2] * 0.4, 1], [-ax[0] * 0.4, -ax[1] * 0.4, -ax[2] * 0.4, 1]]) {
+  // starting points: as measured, turned round the bar, and twisted round the thumb's own length
+  const Jm = joints(), tl = sub(Jm.f13[0], Jm.f11[0]), tn = Math.hypot(...tl), ta = tl.map(v => v / tn);
+  const starts = [[0, 0, 0, 1]]; for (const g of [0.4, -0.4]) starts.push([ax[0] * g, ax[1] * g, ax[2] * g, 1]);
+  for (const g of [0.8, -0.8, 1.6, -1.6, 2.6, -2.6]) starts.push([ta[0] * g, ta[1] * g, ta[2] * g, 1]);
+  for (const x0 of starts) {
     let r = nelder(cost, x0, [0.15, 0.15, 0.15, 0.2], 150); r = nelder(cost, r.x, [0.04, 0.04, 0.04, 0.05], 100); if (r.f < best.f) best = r; }
   k[1] = best.x[3]; const turnT = toTurn(best.x), turn = turnT ? turnT[1] : 0, TA = turnT ? turnT[0] : ax;
   const padDeg = padAng(best.x); skinHand(gripFromRef(rig, s, ref.joints, k, turnT)); const thumbGap = thumbHit() * 1000;
