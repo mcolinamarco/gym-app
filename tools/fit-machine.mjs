@@ -61,7 +61,7 @@ function solve(f, p0) {
 
 // ---- 1. angles through the rep; a press gets them from the feet sliding along the rail ----
 const l1 = H('shinL').distanceTo(H('thighL')), l2 = H('footL').distanceTo(H('shinL'));
-let angles = [], root = new V(), rail = null;
+let angles = [], root = new V(), rail = null, settle = Array.from({ length: K }, () => new V());
 if (M.press) {
   // the feet: hold the plate angle; the ankle joint slides in a straight line from the start to the bottom pose
   const at = a => { show(legPose(a), root); return { ank: world('footL'), hip: world('thighL'), q: rig.bones[rig.bi.footL].getWorldQuaternion(new Q()) }; };
@@ -70,17 +70,24 @@ if (M.press) {
   const legAt = u => { const foot = A.ank.clone().addScaledVector(dir, -u), g = a => { const pz = legPose({ ...M.start, ...a }); show(pz, root); return world('footL'); };
     const s = solve(p => { const e = g({ hip: p[0] / R, knee: p[1] / R }).sub(foot); return [e.y * 1e4, e.z * 1e4]; }, legAt.p); legAt.p = s.p; return { hip: s.p[0] / R, knee: s.p[1] / R }; };
   const reset = () => { legAt.p = [M.start.hip * R, M.start.knee * R]; };
-  let lo = 0, hi = 0.02; reset(); while (legAt(hi).knee < M.end.knee) { lo = hi; hi += 0.02; } for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; legAt(m).knee < M.end.knee ? lo = m : hi = m; } const travel = hi; reset();
+  let lo = 0, hi = 0.02; reset(); while (legAt(hi).knee < M.end.knee) { lo = hi; hi += 0.02; } for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; legAt(m).knee < M.end.knee ? lo = m : hi = m; } const travel = hi;
   // even steps of knee bend: near a straight knee a little sled travel is a lot of bend, so even steps of travel would jerk
-  const slides = [];
-  for (let k = 0; k < K; k++) { const want = M.start.knee + (M.end.knee - M.start.knee) * k / (K - 1); let a = 0, b = travel; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; legAt(m).knee < want ? a = m : b = m; } slides.push(k ? b : 0); const g = legAt(slides[k]);
-    angles.push({ ...M.start, ...g, ankle: M.start.ankle + (g.knee - g.hip) - (M.start.knee - M.start.hip) }); } // the foot keeps its angle on the plate, so the ankle takes up the difference
+  const slides = [], through = () => { angles = []; slides.length = 0; reset();
+    for (let k = 0; k < K; k++) { root = settle[k]; const want = M.start.knee + (M.end.knee - M.start.knee) * k / (K - 1); let a = -0.03, b = travel + 0.05; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; legAt(m).knee < want ? a = m : b = m; } slides.push(k ? b : 0); const g = legAt(slides[k]);
+      angles.push({ ...M.start, ...g, ankle: M.start.ankle + (g.knee - g.hip) - (M.start.knee - M.start.hip) }); } root = new V(); }; // the foot keeps its angle on the plate, so the ankle takes up the difference
+  through();
+  // the hips settle into the seat: as the thighs fold up the seat side of the hips rounds off, so the trunk slides down the back pad by just enough to stay seated
+  const seat = M.pads.find(p => p.settle), back = M.pads.find(p => p.name === 'back pad');
+  if (seat) { const n = new V(0, Math.sin(seat.normal * R), Math.cos(seat.normal * R)), t = new V(0, Math.cos(seat.normal * R), -Math.sin(seat.normal * R)), down = new V(0, -Math.cos(back.normal * R), Math.sin(back.normal * R)), re = new RegExp(seat.skin); show(legPose(M.start), root); const o = world('thighL').setX(0);
+    const low = k => { show(legPose(angles[k]), root); const P = rig.skinned(); let m = 9; for (let i = 0; i < nv; i++) { if (!re.test(name(i)) || Math.abs(P[i * 3]) > seat.w / 2) continue; const q = new V(0, P[i * 3 + 1], P[i * 3 + 2]).sub(o), u = q.dot(t); if (u > seat.span[0] && u < seat.span[1]) m = Math.min(m, q.dot(n)); } return m; };
+    for (let turn = 0; turn < 3; turn++) { const base = low(0), d = angles.map((_, k) => (low(k) - base) / -down.dot(n)); settle = d.map((_, k) => { let a = 0, w = 0; for (let j = -4; j <= 4; j++) { const i = k + j < 0 ? -k - j : k + j > K - 1 ? 2 * (K - 1) - k - j : k + j, g = 5 - Math.abs(j); a += g * d[i]; w += g; } return down.clone().multiplyScalar(a / w); }); const s0 = settle[0].clone(); settle.forEach(v => v.sub(s0)); through(); }
+    console.log('settles into the seat by', (settle[K - 1].length() * 1000).toFixed(1), 'mm'); }
   rail = { dir, travel, slides };
 } else for (let k = 0; k < K; k++) angles.push(mix(M.start, M.end, k / (K - 1)));
 const frames = angles.map(a => ({ pose: legPose(a) }));
 
 // ---- 2. pads: each lies flat against the skin it carries, in every frame ----
-const skins = frames.map(f => { show(f.pose, root); return rig.skinned(); }), J0 = (show(frames[0].pose, root), { hip: world('thighL').setX(0), knee: world('shinL').setX(0), chest: world('chest'), neck: world('neck') });
+const skins = frames.map((f, k) => { show(f.pose, settle[k]); return rig.skinned(); }), J0 = (show(frames[0].pose, root), { hip: world('thighL').setX(0), knee: world('shinL').setX(0), chest: world('chest'), neck: world('neck') });
 const pads = M.pads.map(p => { const n = new V(0, Math.sin(p.normal * R), Math.cos(p.normal * R)), t = new V(0, Math.cos(p.normal * R), -Math.sin(p.normal * R)), o = J0[p.from ?? 'hip'], re = new RegExp(p.skin); let low = 9; // normal: direction the pad pushes, degrees up from forward
   for (const P of skins) for (let i = 0; i < nv; i++) { if (!re.test(name(i)) || Math.abs(P[i * 3]) > p.w / 2) continue; const q = new V(0, P[i * 3 + 1], P[i * 3 + 2]).sub(o), u = q.dot(t); if (u < p.span[0] || u > p.span[1]) continue; low = Math.min(low, q.dot(n)); }
   low += 0.0006; const mid = (p.span[0] + p.span[1]) / 2; const c = o.clone().addScaledVector(t, mid).addScaledVector(n, low - p.thick / 2);
@@ -96,18 +103,19 @@ for (const [key, r] of Object.entries(M.rollers ?? {})) { const bone = r.on, J =
 // ---- 4. put everything on the floor ----
 const lift = new V(0, M.height.y - (M.height.pad ? (() => { const p = pads.find(x => x.name === M.height.pad); return p.c.y + p.n.y * p.half[1]; })() : 0), 0), move = v => v.clone().add(lift);
 root = lift.clone();
-// ---- 5. arms: still, holding fixed handles ----
-show(frames[0].pose, root); const cb = rig.bones[rig.bi.chest], chest = { q: cb.getWorldQuaternion(new Q()), m: new M4().copy(cb.matrixWorld).multiply(rig.skeleton.boneInverses[rig.bi.chest]) }, handle = {}, armPose = {};
-for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1, h = M.handle, T = { c: new V(k * h.c[0], h.c[1], h.c[2]).add(move(J0.hip)), a: new V(k * h.a[0], h.a[1], h.a[2]).normalize(), palm: h.palm && new V(k * h.palm[0], h.palm[1], h.palm[2]).normalize() };
-  const starts = []; for (const x of [0.6, 0, -0.6, -1.4, -2.4]) for (const e of [0.4, 1.4]) for (const f of [-0.8, 0.8]) starts.push([x, 0.1, 0, e, f, 0, 0]);
-  const best = starts.map(p => solve(p => armCost(s, p, chest, T, h), p)).sort((a, b) => a.c - b.c)[0], a = arm(s, best.p, chest);
-  armPose['upperarm' + s] = channels('upperarm' + s, a.qu, chest.q); armPose['forearm' + s] = channels('forearm' + s, a.qf, a.qu); armPose['hand' + s] = channels('hand' + s, a.qh, a.qf);
-  handle[s] = { p: T.c, a: T.a }; console.log(s, 'arm cost', best.c.toFixed(2), 'hand off', (marks[s].c.clone().applyQuaternion(a.qh).add(a.W).distanceTo(T.c) * 1000).toFixed(2), 'mm'); }
-for (const f of frames) Object.assign(f.pose, armPose);
+// ---- 5. arms: holding fixed handles ----
+const cb = rig.bones[rig.bi.chest], handle = {}, last = {};
+frames.forEach((f, n) => { if (n && !settle[n].length()) { for (const s of ['L', 'R']) for (const b of ['upperarm', 'forearm', 'hand']) f.pose[b + s] = frames[0].pose[b + s]; return; } // a still trunk keeps still arms
+  show(f.pose, root.clone().add(settle[n])); const chest = { q: cb.getWorldQuaternion(new Q()), m: new M4().copy(cb.matrixWorld).multiply(rig.skeleton.boneInverses[rig.bi.chest]) };
+  for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1, h = M.handle, T = { c: new V(k * h.c[0], h.c[1], h.c[2]).add(move(J0.hip)), a: new V(k * h.a[0], h.a[1], h.a[2]).normalize(), palm: h.palm && new V(k * h.palm[0], h.palm[1], h.palm[2]).normalize() };
+    let starts = last[s] ? [last[s]] : []; if (!n) for (const x of [0.6, 0, -0.6, -1.4, -2.4]) for (const e of [0.4, 1.4]) for (const g of [-0.8, 0.8]) starts.push([x, 0.1, 0, e, g, 0, 0]);
+    const best = starts.map(p => solve(p => armCost(s, p, chest, T, h), p)).sort((a, b) => a.c - b.c)[0], a = arm(s, best.p, chest); last[s] = best.p;
+    f.pose['upperarm' + s] = channels('upperarm' + s, a.qu, chest.q); f.pose['forearm' + s] = channels('forearm' + s, a.qf, a.qu); f.pose['hand' + s] = channels('hand' + s, a.qh, a.qf);
+    if (!n) { handle[s] = { p: T.c, a: T.a }; console.log(s, 'arm cost', best.c.toFixed(2), 'hand off', (marks[s].c.clone().applyQuaternion(a.qh).add(a.W).distanceTo(T.c) * 1000).toFixed(2), 'mm'); } } });
 
 // ---- 6. write it ----
 const round = x => typeof x === 'number' ? +x.toFixed(5) : x?.isVector3 ? round(x.toArray()) : Array.isArray(x) ? x.map(round) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, round(v)])) : x;
-frames.forEach((f, k) => { f.root = root; f.leg = [angles[k].hip, angles[k].knee, angles[k].ankle]; for (const key in rollers) f[key] = move(rollers[key].path[k]); if (rail) f.slide = [-rail.slides[k]]; });
+frames.forEach((f, k) => { f.root = root.clone().add(settle[k]); f.leg = [angles[k].hip, angles[k].knee, angles[k].ankle]; for (const key in rollers) f[key] = move(rollers[key].path[k]); if (rail) f.slide = [-rail.slides[k]]; });
 show(frames[0].pose, root); let sole = null;
 if (rail) { // the plate lies against the soles
   const P = rig.skinned(), n = new V(0, -Math.sin(M.press.plate * R), -Math.cos(M.press.plate * R)); let lo = 9, pts = []; for (let i = 0; i < nv; i++) if (/^(foot|toes)/.test(name(i))) { const q = new V(0, P[i * 3 + 1], P[i * 3 + 2]); lo = Math.min(lo, q.dot(n)); pts.push(q); }
