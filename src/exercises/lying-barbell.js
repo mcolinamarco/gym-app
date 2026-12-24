@@ -38,18 +38,19 @@ function makeInclineBench(material, B) {
 }
 
 // table: { bench, gripX, blades, smooth, frames: [{ pose, root, bar }] }; load: bar and plates in body weights
-export function lyingBarbell({ table: T, tempo, weight, plate, ...about }) {
+// props(material, table): { bar, placed, supports, pads } for another bench or a guided bar instead of the usual ones
+export function lyingBarbell({ table: T, tempo, weight, plate, props, ...about }) {
   return {
     ...about, tempo, curl: CURL, grip: GRIP, length: repLength(tempo),
     prepareRig: rig => { rig.smooth.from(...T.smooth); blades(rig); rig.blades = T.blades; },
     create(rig, material) {
-      const B = T.bench, bar = makeBar(material, plate), blocks = benchBlocks(B), bench = B.tilt ? makeInclineBench(material, B) : makeBenchH(material, B.seatTop, 0, B.seatFront);
+      const B = T.bench, own = props?.(material, T) ?? {}, bar = own.bar ?? makeBar(material, plate), blocks = own.pads ?? benchBlocks(B), bench = own.pads ? null : B.tilt ? makeInclineBench(material, B) : makeBenchH(material, B.seatTop, 0, B.seatFront);
       const frameAt = t => { const d = repDepth(tempo, t); return { ...sampleRep(T.frames, d.p, ['bar']), phase: d.phase }; };
       return {
-        attached: [], placed: [bar, bench], bar, plate, table: T, poseAt: t => frameAt(t).pose,
+        attached: [], placed: [bar, ...(bench ? [bench] : []), ...(own.placed ?? [])], bar, plate, table: T, poseAt: t => frameAt(t).pose,
         supports: () => [
           ...blocks.map(({ name, c, half, q }) => ({ name, box: { c, half, q }, parts: /^(hips|spine|chest|neck|head|thigh)/, need: true })),
-          { name: 'floor', plane: { p: [0, 0, 0], n: [0, 1, 0] }, parts: /^(foot|toes)/, need: true }],
+          { name: 'floor', plane: { p: [0, 0, 0], n: [0, 1, 0] }, parts: /^(foot|toes)/, need: !own.feetUp }, ...(own.supports ?? [])],
         loads: () => [{ name: 'bar', p: bar.position.toArray(), f: [0, -weight, 0] }],
         handles: s => ({ p: new THREE.Vector3((s === 'L' ? 1 : -1) * T.gripX, 0, 0).add(bar.position), a: new THREE.Vector3(1, 0, 0), r: BAR.r, grip: 'bar28press' }),
         update(t) {

@@ -64,4 +64,9 @@ export const EXERCISES = [
   { id: 'glute-bridge', name: 'Glute bridge', style: 'On the floor, body weight', load: () => import('./glute-bridge/exercise.js') },
   { id: 'step-up', name: 'Step-up', style: 'Dumbbells at the sides', load: () => import('./step-up/exercise.js') },
   { id: 'reverse-lunge', name: 'Reverse lunge', style: 'Dumbbells, alternating legs', load: () => import('./reverse-lunge/exercise.js') },
+  { id: 'arnold-press', name: 'Arnold press', style: 'Seated, back supported', load: () => import('./arnold-press/exercise.js') },
+  { id: 'dumbbell-overhead-extension', name: 'Overhead triceps extension', style: 'Standing, two dumbbells', load: () => import('./dumbbell-overhead-extension/exercise.js') },
+  { id: 'decline-bench-press', name: 'Decline bench press', style: 'Barbell, 15° decline', load: () => import('./decline-bench-press/exercise.js') },
+  { id: 'smith-incline-press', name: 'Smith machine incline press', style: '30° bench', load: () => import('./smith-incline-press/exercise.js') },
+  { id: 'triceps-kickback', name: 'Triceps kickback', style: 'One arm, knee on the bench', load: () => import('./triceps-kickback/exercise.js') },
 ];
