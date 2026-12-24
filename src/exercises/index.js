@@ -58,4 +58,9 @@ export const EXERCISES = [
   { id: 't-bar-row', name: 'T-bar row', style: 'Machine, no chest support', load: () => import('./t-bar-row/exercise.js') },
   { id: 'dumbbell-shrug', name: 'Dumbbell shrug', style: 'Standing', load: () => import('./dumbbell-shrug/exercise.js') },
   { id: 'dumbbell-reverse-fly', name: 'Dumbbell reverse fly', style: 'Bent over', load: () => import('./dumbbell-reverse-fly/exercise.js') },
+  { id: 'arnold-press', name: 'Arnold press', style: 'Seated, back supported', load: () => import('./arnold-press/exercise.js') },
+  { id: 'dumbbell-overhead-extension', name: 'Overhead triceps extension', style: 'Standing, two dumbbells', load: () => import('./dumbbell-overhead-extension/exercise.js') },
+  { id: 'decline-bench-press', name: 'Decline bench press', style: 'Barbell, 15° decline', load: () => import('./decline-bench-press/exercise.js') },
+  { id: 'smith-incline-press', name: 'Smith machine incline press', style: '30° bench', load: () => import('./smith-incline-press/exercise.js') },
+  { id: 'triceps-kickback', name: 'Triceps kickback', style: 'One arm, knee on the bench', load: () => import('./triceps-kickback/exercise.js') },
 ];
