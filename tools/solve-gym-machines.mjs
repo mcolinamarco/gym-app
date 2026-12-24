@@ -1,4 +1,4 @@
-// Makes table.js for the seated press, fly, abduction and hack squat machines. Usage: node tools/solve-gym-machines.mjs [exercise id]
+// Makes table.js for the seated press, fly, abduction, adduction and hack squat machines. Usage: node tools/solve-gym-machines.mjs [exercise id]
 // Numbers under `m` are measured from the coach clips: one camera and a left-right mirrored body fitted to MediaPipe
 // landmarks (sources and error bars in the project's NOTES). lean = trunk back from upright; thigh and shin = angle from
 // straight down, + forward; splay = how far the leg is turned out about a vertical line through the hip; elev and plane =
@@ -34,6 +34,9 @@ export const SET = {
   'hip-abduction-machine': { grip: 'handle29', m: { lean: 21, thigh: 98, shin: 15, splay: [10, 41], elev: 33, plane: -9, wrist: [.15, -.5, -.09] },
     move: 'legs', axis: [.25, -.35, -.9], blade: [0, 0], rest: 0.1, foot: 0, pitch: 6,
     pads: [{ name: 'seat', normal: 86, w: 0.34, thick: 0.07, span: [-0.17, 0.16], skin: '^(hips|thigh)' }, { name: 'back pad', normal: 21, w: 0.3, thick: 0.07, span: [0.08, 0.66], skin: '^(hips|spine|chest)' }] },
+  'hip-adduction-machine': { grip: 'handle29', m: { lean: 22, thigh: 100, shin: 18, splay: [45, 5], elev: 33, plane: -20, wrist: [.15, -.5, -.09] },
+    move: 'legs', inner: true, axis: [.25, -.35, -.9], blade: [0, 0], rest: 0.1, foot: 0, pitch: 6,
+    pads: [{ name: 'seat', normal: 86, w: 0.34, thick: 0.07, span: [-0.17, 0.16], skin: '^(hips|thigh)' }, { name: 'back pad', normal: 22, w: 0.3, thick: 0.07, span: [0.08, 0.66], skin: '^(hips|spine|chest)' }] },
   'hack-squat': { grip: 'handle29', m: { lean: 42, hip: [23, 118], knee: [10, 135], kneeOut: [.14, .28], elev: 66, plane: 42, wrist: [.08, .15, .16] },
     move: 'sled', rail: 45, plate: 40, feet: 0.17, foot: 12, axis: [.1, .1, 1], blade: [0, 0],
     pads: [{ name: 'back pad', normal: 42, w: 0.34, thick: 0.07, span: [0.0, 0.62], skin: '^(hips|spine|chest)' }] },
@@ -76,10 +79,11 @@ function solve(id) {
     return { name: p.name, c: o.clone().addScaledVector(t, (p.span[0] + p.span[1]) / 2).addScaledVector(n, lo + 0.0004 - p.thick / 2).toArray(), half: [p.w / 2, p.thick / 2, (p.span[1] - p.span[0]) / 2], n: n.toArray(), t: t.toArray(), x: side.toArray() }; };
   if (C.move === 'legs') { // knee pads and foot rests turn with the leg about a vertical line through the hip: laid once, in the first pose
     T.pivot = { L: [hx, 0, 0], R: [-hx, 0, 0] }; T.turn = legs.map(w => (w - legs[0]) * R); const P = skins[0]; T.rest = {}; T.knee = {};
-    for (const s of ['L', 'R']) { const y = new Q().setFromAxisAngle(Y, cx[s] * legs[0] * R), t = legDir(m.thigh).applyQuaternion(y), n = X.clone().multiplyScalar(-cx[s]).applyQuaternion(y), side = new V().crossVectors(t, n).normalize(); // side: up across the pad
+    for (const s of ['L', 'R']) { const y = new Q().setFromAxisAngle(Y, cx[s] * legs[0] * R), t = legDir(m.thigh).applyQuaternion(y), n = X.clone().multiplyScalar(C.inner ? cx[s] : -cx[s]).applyQuaternion(y), side = new V().crossVectors(t, n).normalize(); // side: up across the pad
       T.knee[s] = lay({ name: 'knee pad ' + s, w: 0.15, thick: 0.06, span: [l1 * 0.73, l1 * 0.99], skin: `^(thigh|shin)${s}`, first: true }, n, t, hip0.clone().add(new V(cx[s] * hx, 0, 0)), side);
       const q = footQ(s, legs[0], C.pitch), fn = Y.clone().applyQuaternion(q), ft = new V(0, 0, 1).applyQuaternion(q), fx = X.clone().applyQuaternion(q), a = H('footL').clone(); place(poses[0], roots[0]); const an = new V().setFromMatrixPosition(rig.bones[rig.bi['foot' + s]].matrixWorld);
       T.rest[s] = lay({ name: 'foot rest ' + s, w: 0.12, thick: 0.024, span: [-0.04, 0.12], skin: `^(foot|toes)${s}`, first: true }, fn, ft, an, fx); } }
+  // (inner: the pads sit between the knees, for the adduction machine)
   // 5. handles: from the measured wrist to the middle of the grip, then on to the path the machine allows
   const reach = S.mark.L.c.length() * (C.reach ?? 0.9), rows = [], up = new V(0, Math.cos(m.lean * R), -Math.sin(m.lean * R)), fw = new V(0, -up.z, up.y), dirArm = (el, pl) => new V().addScaledVector(up, -Math.cos(el * R)).addScaledVector(fw, Math.sin(el * R) * Math.sin(pl * R)).addScaledVector(X, Math.sin(el * R) * Math.cos(pl * R));
   const still = C.move === 'legs' || C.move === 'sled', wr = p => Array.isArray(m.wrist[0]) ? at3(m.wrist, p) : new V(...m.wrist);
