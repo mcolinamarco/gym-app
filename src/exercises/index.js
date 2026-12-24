@@ -49,4 +49,9 @@ export const EXERCISES = [
   { id: 'hack-squat', name: 'Hack squat', style: '45-degree sled', load: () => import('./hack-squat/exercise.js') },
   { id: 'machine-shoulder-press', name: 'Machine shoulder press', style: 'Seated, overhand grip', load: () => import('./machine-shoulder-press/exercise.js') },
   { id: 'reverse-pec-deck', name: 'Reverse pec deck', style: 'Machine, facing the pad', load: () => import('./reverse-pec-deck/exercise.js') },
+  { id: 'cable-lateral-raise', name: 'Cable lateral raise', style: 'Both arms, cables crossed', load: () => import('./cable-lateral-raise/exercise.js') },
+  { id: 'cable-curl', name: 'Cable curl', style: 'EZ bar, low pulley', load: () => import('./cable-curl/exercise.js') },
+  { id: 'cable-overhead-extension', name: 'Overhead cable triceps extension', style: 'Rope, facing away', load: () => import('./cable-overhead-extension/exercise.js') },
+  { id: 'chin-up', name: 'Chin-up', style: 'Underhand grip', load: () => import('./chin-up/exercise.js') },
+  { id: 'plank', name: 'Plank', style: 'On the forearms', load: () => import('./plank/exercise.js') },
 ];
