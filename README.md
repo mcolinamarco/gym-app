@@ -56,6 +56,9 @@ from a bar, or pulled by a cable. It treats each pose as still, so it can't judg
 - Hands flat on the floor under load: return `palmsLoaded: true`, which allows the wrist to bend back 95 degrees and turn 16.
 - Anything special to one exercise goes in `src/exercises/<id>/check.mjs` (`export const extra = (rig, inst, P, t) => [[fault, value]]`).
 
+- `tools/fit-bench-curls.mjs` makes the incline and concentration curl tables; `tools/standing/run.mjs <id>` makes the EZ-bar curl,
+  barbell shrug and upright row, like the other standing lifts (settings in `tools/standing/lifts.mjs`).
+
 ## Checks
 
 ```

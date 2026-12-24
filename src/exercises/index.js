@@ -58,4 +58,9 @@ export const EXERCISES = [
   { id: 't-bar-row', name: 'T-bar row', style: 'Machine, no chest support', load: () => import('./t-bar-row/exercise.js') },
   { id: 'dumbbell-shrug', name: 'Dumbbell shrug', style: 'Standing', load: () => import('./dumbbell-shrug/exercise.js') },
   { id: 'dumbbell-reverse-fly', name: 'Dumbbell reverse fly', style: 'Bent over', load: () => import('./dumbbell-reverse-fly/exercise.js') },
+  { id: 'incline-dumbbell-curl', name: 'Incline dumbbell curl', style: 'Both arms, 45° bench', load: () => import('./incline-dumbbell-curl/exercise.js') },
+  { id: 'concentration-curl', name: 'Concentration curl', style: 'Seated, right arm', load: () => import('./concentration-curl/exercise.js') },
+  { id: 'ez-bar-curl', name: 'EZ-bar curl', style: 'Standing', load: () => import('./ez-bar-curl/exercise.js') },
+  { id: 'barbell-shrug', name: 'Barbell shrug', style: 'Standing', load: () => import('./barbell-shrug/exercise.js') },
+  { id: 'upright-row', name: 'Upright row', style: 'Barbell, elbows to shoulder height', load: () => import('./upright-row/exercise.js') },
 ];
