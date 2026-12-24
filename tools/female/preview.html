@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#262624">
+<title>Female body preview</title>
+<meta name="claude:search" content="Interactive 3D view of an athletic female figure in a sports top and shorts, beside the male figure for scale. Switch pose, turn her, zoom to face, chest, hand or feet, and read her measurements against published ones.">
+<style>
+:root{color-scheme:dark;--bg:#262624;--ink:#E8E6DC;--mute:#A6A39A;--line:#3B3A36;--panel:#2E2D2A;--or:#D97757}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;top:0;left:0;right:0;padding:14px 16px;pointer-events:none}
+.top h1{font-size:17px;font-weight:500;margin:0}
+.top p{margin:2px 0 0;font-size:14px;color:var(--mute);max-width:46ch}
+.dock{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:10px}
+.seg{display:flex;background:var(--bg);border-radius:10px;padding:3px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:8px;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--line);color:var(--ink)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px;line-height:32px}
+.in{max-height:38vh;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:4px 0 4px 8px;border-top:1px solid var(--line);font-weight:400}
+th:first-child,td:first-child{text-align:left;padding-left:0}th{color:var(--mute);border:0}
+.in p{font-size:13px;color:var(--mute);margin:8px 0}
+#load{position:fixed;left:0;right:0;top:45%;text-align:center;color:var(--mute);pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="3D figures standing side by side. Drag to rotate, pinch or scroll to zoom."></canvas>
+<div class="top"><h1 id="name">Female body</h1><p id="note"></p></div>
+<p id="load">Loading bodies…</p>
+<div class="dock">
+  <div class="seg" role="group" aria-label="Pose" id="bodies"><button data-b="stand">Standing</button><button data-b="up">Arms up</button><button data-b="squat">Squat</button></div>
+  <div class="seg" role="group" aria-label="View" id="views"><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="back">Back</button><button data-v="turn">Turn</button></div>
+  <div class="seg" role="group" aria-label="Close-up" id="close"><button data-v="face">Face</button><button data-v="chest">Top</button><button data-v="hand">Hand</button><button data-v="feet">Feet</button></div>
+  <details><summary>Measurements</summary><div class="in"><table id="tab"></table><p id="src"></p></div></details>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Rig, decode } from './core/rig.js';
+import { createView } from './core/view.js';
+const $ = id => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NOTE = { stand: 'Drag to turn, pinch or scroll to zoom.', up: 'Checks the shoulders and the top.', squat: 'Checks the hips and the shorts.' };
+const TAB = [['Centimetres', 'Hers', 'Lean women', 'All women'],
+  ['Chest, round', '87.2', '88.5', '95.6'], ['Chest, front to back', '23.2', '22.6', '25.3'], ['Foot length', '24.3', '25.2', '25.6'], ['Foot width', '8.9', '9.4', '9.5'], ['Waist, round', '69.1', '77.7', '86.8'], ['Hips, round', '98.5', '98.1', '104.8'], ['Thigh, round', '57.4', '57.8', '63.2'], ['Calf, round', '35.3', '36.2', '38.3'], ['Upper arm, round', '27.3', '29.1', '31.0'], ['Wrist, round', '13.8', '15.7', '15.9'], ['Hand length', '18.9', '18.7', '18.7'], ['Shoulder to elbow', '27.0', '', '27.0'], ['Elbow to wrist', '25.9', '', '25.9'], ['Knee height', '49.6', '', '48.9']];
+$('tab').innerHTML = TAB.map((r, i) => '<tr>' + r.map(x => i ? `<td>${x}</td>` : `<th>${x}</th>`).join('') + '</tr>').join('');
+$('src').textContent = 'Published sizes for women about 170 cm tall: US Army survey 2012 (250 women; lean = the 48 with the smallest waists for their height), and de Leva 1996 for shoulder to elbow, elbow to wrist and knee height. The survey measured the upper arm flexed and the waist at the navel; hers is relaxed, and at the narrowest point.';
+try {
+  const mods = await Promise.all(['body_f', 'body_c'].map(f => import(`./core/${f}.js`))), { STROKES_F } = await import('./core/strokes-female.js');
+  const rigs = mods.map(m => { const r = new Rig(m.META, decode(m.META, m.BODY)); if (m.META.female) { const n = m.META.nv, w = new Int8Array(r.d.girdle.buffer, r.d.girdle.byteOffset + n * 2, n * 3); r.wear = Float32Array.from(w, x => x / 127); r.lines = STROKES_F; } return r; });
+  const [her, male] = rigs, view = createView($('c'), rigs), cam = view.cam, ctl = new OrbitControls(cam, $('c')); ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = .3; ctl.maxDistance = 14;
+  const LEAN = .55, SHIN = .6, two = (k, f) => ({ [k + 'L']: f(1), [k + 'R']: f(-1) });   // each joint turns relative to the one above it
+  const POSE = { stand: {}, up: two('upperarm', k => ({ z: k * 2.75 })), squat: { hips: { x: LEAN }, neck: { x: -.2 }, head: { x: -.15 }, ...two('upperarm', () => ({ x: -1.45 - LEAN })), ...two('thigh', k => ({ x: -1.4 - LEAN, z: k * .22 })), ...two('shin', k => ({ x: 1.4 + SHIN, z: -k * .12 })), ...two('foot', k => ({ x: -SHIN, z: -k * .1 })) } };
+  let body = 'stand', mode = 'front', turn = false; const CLOSE = { face: ['head', .44, .55, .02], chest: ['chest', .62, .5, .16], hand: ['f31L', .34, .9, 0], feet: ['footL', .62, .6, 0] };
+  const pose = () => rigs.forEach(r => { r.apply(POSE[body], .55); const P = r.skinned(); let lo = 9; for (let i = 1; i < P.length; i += 3) lo = Math.min(lo, P[i]); r.root.position.y = -lo; });
+  const spin = a => rigs.forEach(r => { r.root.rotation.y = a; }), v3 = new THREE.Vector3();
+  const go = () => { spin(0); pose(); const close = CLOSE[mode]; turn = mode === 'turn' && !still; rigs.forEach((r, i) => { r.root.position.x = (i - .5) * (mode === 'feet' ? .62 : .95); r.root.visible = !close || mode === 'feet' || r === her; });
+    const w = innerWidth, h = innerHeight, dh = h - document.querySelector('.dock').getBoundingClientRect().top, head = 78; cam.setViewOffset(w, h, 0, (dh - head) / 2, w, h); const t = Math.tan(cam.fov * Math.PI / 360), free = Math.max(.3, (h - dh - head) / h);
+    let tall = body === 'up' ? 2.4 : 1.95, wide = 1.95, a = 0, x = 0, y = tall / 2 - .05, z = 0, el = .1;
+    if (close) { her.root.updateMatrixWorld(true); her.bones[her.bi[close[0]]].getWorldPosition(v3); [x, y, z] = v3.toArray(); y += close[3]; tall = close[1]; wide = mode === 'feet' ? 1.25 : close[1]; a = close[2]; el = mode === 'feet' ? .5 : .05; if (mode === 'feet') { x = 0; y = .06; } }
+    else spin({ side: Math.PI / 2, back: Math.PI, turn: .6 }[mode] || 0);
+    const d = Math.max(tall / 2 / t / free, wide / 2 / t / cam.aspect) + (close ? 0 : .2); ctl.target.set(x, y, z); cam.position.set(x + Math.sin(a) * Math.cos(el) * d, y + Math.sin(el) * d, z + Math.cos(a) * Math.cos(el) * d); cam.near = .05; cam.updateProjectionMatrix(); ctl.update();
+    document.querySelectorAll('#bodies button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === body)); document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mode)); $('note').textContent = NOTE[body]; };
+  document.querySelectorAll('#bodies button').forEach(b => b.onclick = () => { body = b.dataset.b; go(); }); document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { mode = b.dataset.v; go(); });
+  const size = () => { view.size(innerWidth, innerHeight); go(); }; addEventListener('resize', size); document.querySelector('details').addEventListener('toggle', () => { if (!document.querySelector('details').open) go(); });
+  size(); $('load').remove(); let last = performance.now();
+  const tick = t => { if (turn) spin(rigs[0].root.rotation.y + Math.min(.05, (t - last) / 1000) * .5); last = t; ctl.update(); view.render(); if (!window.hold) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  window.page = { set(b, m) { body = b; mode = m; go(); ctl.update(); view.render(); } }; document.documentElement.dataset.ready = 1;
+} catch (e) { console.error(e); $('load').textContent = "The 3D view couldn't start in this browser."; }
+</script>
+</body>
+</html>
