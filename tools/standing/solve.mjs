@@ -9,6 +9,7 @@ import { Rig, decode } from '../../src/core/rig.js';
 import { META, BODY } from '../../src/core/body_c.js';
 import { handGrip, gripMarker } from '../../src/core/hand-grip.js';
 import '../../src/core/press-grip.js';
+import '../../src/exercises/barbell-curl/grip.js';
 import { armFrame, armAngles } from '../../src/core/anatomy.js';
 import { bodyMass, centreOfMass } from '../contact.mjs';
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, R = Math.PI / 180;
@@ -58,9 +59,9 @@ const soft = (v, lo, hi, w) => (v < lo ? v - lo : v > hi ? v - hi : 0) / w;
 function residuals(s, p, chest, T, prev, h) {
   const a = arm(s, p, chest), r = [(a.c.x - T.c.x) / 0.0005, (a.c.y - T.c.y) / 0.0003, (a.c.z - T.c.z) / 0.0003], x = new V().crossVectors(a.ax, T.ax); const at = h.axisTol ?? 0.1; r.push(x.x / at / R, x.y / at / R, x.z / at / R, a.ax.dot(T.ax) < 0 ? 1000 : 0);
   const D = p.map(v => v / R), fl = h.flex ?? [-35, 35];
-  r.push((D[5] - (h.wrist ?? 0)) / (h.flexW ?? 12), (D[6] - 3) / 8, soft(D[5], ...fl, 1), soft(D[6], ...(h.side ?? [-10, 22]), h.sideW ?? 1), (D[4] - (h.fore ?? 0)) / (h.foreW ?? 60), soft(D[4], ...(h.foreLim ?? [-75, 75]), h.foreLimW ?? 1.5), soft(D[3], h.bend?.[0] ?? 4, h.bend?.[1] ?? 145, 0.5), (D[2] - (h.turn ?? 0)) / (h.turnW ?? 45));
+  r.push((D[5] - (h.wrist ?? 0)) / (h.flexW ?? 12), (D[6] - (h.sideAt ?? 3)) / (h.sideK ?? 8), soft(D[5], ...fl, 1), soft(D[6], ...(h.side ?? [-10, 22]), h.sideW ?? 1), (D[4] - (h.fore ?? 0)) / (h.foreW ?? 60), soft(D[4], ...(h.foreLim ?? [-75, 75]), h.foreLimW ?? 1.5), soft(D[3], h.bend?.[0] ?? 4, h.bend?.[1] ?? 145, 0.5), (D[2] - (h.turn ?? 0)) / (h.turnW ?? 45));
   if (h.elbow) { const k = s === 'L' ? 1 : -1, e = a.E.clone().sub(a.S).normalize(), g = h.elbowFrame === 'chest' ? new V(k * h.elbow[0], h.elbow[1], h.elbow[2]).applyQuaternion(chest.q).toArray().map((v, i) => i ? v : k * v) : h.elbow; r.push((e.x - k * g[0]) / (h.elbowW ?? 0.05), (e.y - g[1]) / (h.elbowW ?? 0.05) , (e.z - g[2]) / (h.elbowW ?? 0.05)); }
-  if (h.twist) r.push(D[7] / 6, soft(D[7], -h.twist, h.twist, 0.5));
+  if (h.twist) r.push(D[7] / 6, soft(D[7], -h.twist, h.twist, 0.12));
   if (prev) for (let i = 0; i < p.length; i++) r.push((p[i] - prev[i]) / R / (h.calm ?? 25));
   return r;
 }
@@ -120,7 +121,7 @@ export function build(cfg) {
     let a = swing, fa = pass(a), b = a + 0.02, fb = pass(b); for (let i = 0; i < 8 && Math.abs(fb) > 1e-4; i++) { const n = b - fb * (b - a) / (fb - fa || 1e-9); a = b; fa = fb; b = n; fb = pass(b); }
     swing = b; prev = out.pose; for (const s of ['L', 'R']) prevArm[s] = sol[s].p;
     const an = armAngles(rig, 'L', AF.L), miss = Math.max(...['L', 'R'].map(s => sol[s].a.c.clone().sub(new V(sol[s].a.c.x, bar.y, bar.z)).length()));
-    frames.push({ pose: out.pose, root: out.root.toArray(), bar: bar.toArray() }); log.push({ p: +p.toFixed(3), lean: g.lean, knee: g.knee, shin: out.info.shin, thigh: out.info.thigh, hipY: out.info.hip.y, barY: bar.y, barZ: bar.z - cfg.mid, elbow: an.elbow, fore: an.forearm, wrist: an.wristFlex, side: an.wristSide, off: an.offHinge, miss: miss * 1000, com: fb * 1000 });
+    frames.push({ pose: out.pose, root: out.root.toArray(), bar: bar.toArray() }); log.push({ tw: an.wristTwist, p: +p.toFixed(3), lean: g.lean, knee: g.knee, shin: out.info.shin, thigh: out.info.thigh, hipY: out.info.hip.y, barY: bar.y, barZ: bar.z - cfg.mid, elbow: an.elbow, fore: an.forearm, wrist: an.wristFlex, side: an.wristSide, off: an.offHinge, miss: miss * 1000, com: fb * 1000 });
   }
   return { frames, log, cfg, F };
 }

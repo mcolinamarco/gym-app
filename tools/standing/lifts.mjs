@@ -22,7 +22,8 @@ const D2R = Math.PI / 180;
 // REACH: elbow to the middle of a bar held in the fingers. Where the hands put the bar when the upper arm and forearm point at the given angles (seen from the side, forward of straight down)
 const byArms = (ua, fa, out, REACH = 0.386) => (p, { chest, cfg }) => { const u = ua(p) * D2R, f = fa(p) * D2R, d = new V(out(p), -Math.cos(u), Math.sin(u)).normalize(), S = shoulder(chest, d.clone().applyQuaternion(chest.q.clone().invert())), E = S.addScaledVector(d, .276), r = Math.sqrt(REACH ** 2 - (cfg.gripX - E.x) ** 2); return new V(0, E.y - r * Math.cos(f), E.z + r * Math.sin(f)); };
 const elbowAt = (ua, out, w = .02) => p => ({ elbow: [out(p), -Math.cos(ua(p) * D2R), Math.sin(ua(p) * D2R)], elbowW: w });
-const CURL = smooth([[0, 3], [.35, 7], [.62, 14], [.85, 37], [1, 50]]), CURL_BEND = smooth([[0, 15], [.3, 68], [.6, 118], [.85, 131], [1, 127]]), CURL_OUT = () => +(process.env.CO ?? .22);
+const CURL_WRIST = smooth([[0, -8], [.5, -15], [1, -15]]);
+const CURL = smooth([[0, 3], [.35, 7], [.62, 14], [.85, 37], [1, 50]]), CURL_BEND = smooth([[0, 15], [.3, 68], [.6, 118], [.85, 131], [1, 127]]), CURL_OUT = () => .23;
 const ROW = smooth([[0, -8], [.3, -20], [.6, -48], [1, -82]]), ROW_FORE = smooth([[0, 2], [.3, 9], [.6, 20], [1, 24]]), ROW_OUT = smooth([[0, .16], [.35, .27], [1, .35]]);
 export const LIFTS = {
   // Side view: Alan Thrall "How To Squat - Any Style" 6:37-6:43, high-bar half (MediaPipe, two reps); front view 11:28-11:43.
@@ -46,7 +47,7 @@ export const LIFTS = {
     bar: byArms(ROW, ROW_FORE, ROW_OUT), arms: p => ({ bend: [3, 140], flexW: 8, ...elbowAt(ROW, ROW_OUT)(p) }) },
   // Side view: Barbell Logic "Gym Shorts: The Barbell Curl" 0:23-0:28, one rep; angles at the top read by hand (the plate hides
   // the hands and head from MediaPipe); grip width and stance from its front view 0:29-0:36.
-  'barbell-curl': { stance: 0.34, toeOut: 20, load: 0.25, gripX: +(process.env.CG ?? 0.28), grip: process.env.GR ?? 'bar28', palmUp: true,
+  'barbell-curl': { stance: 0.34, toeOut: 20, load: 0.25, gripX: .27, grip: 'bar28curl', palmUp: true,
     pose: track({ lean: [[0, -3], [1, -3]], knee: [[0, 4], [1, 4]] }), over: () => -0.01,
-    bar: byArms(CURL, p => CURL(p) + CURL_BEND(p), CURL_OUT, +(process.env.RR ?? .378)), arms: p => ({ bend: [3, 146], flex: [-38, 35], flexW: +(process.env.FW ?? 8), side: [-10, 28], sideW: 1, fore: -76, foreW: 20, foreLim: [-82, 75], foreLimW: .5, twist: 8.5, ...elbowAt(CURL, CURL_OUT, .02)(p) }) },
+    bar: byArms(CURL, p => CURL(p) + CURL_BEND(p), CURL_OUT, .389), arms: p => ({ bend: [3, 146], flex: [-22, 35], wrist: CURL_WRIST(p), flexW: 5, side: [-10, 28], sideW: .5, sideAt: 0, sideK: 40, fore: -76, foreW: 25, foreLim: [-83, 75], foreLimW: .3, twist: 6.5, ...elbowAt(CURL, CURL_OUT, .015)(p) }) },
 };
