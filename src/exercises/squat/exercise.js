@@ -1,0 +1,3 @@
+import { standingLift } from '../standing-barbell-common.js';
+import { TABLE } from './table.js';
+export default standingLift({ id: 'squat', name: 'Squat', style: 'Barbell, high bar', note: 'Measured from Alan Thrall video', aria: '3D figure for the barbell squat. Drag to rotate, pinch or scroll to zoom.', legend: [['Quads', 1], ['Glute max', 1], ['Adductors', .6], ['Lower back', .4]], weights: { rfL: .8, rfR: .8, vlL: 1, vlR: 1, vmL: 1, vmR: 1, gmaxL: 1, gmaxR: 1, addL: .6, addR: .6, erecL: .4, erecR: .4 }, table: TABLE, plates: [[0.225, 0.05]], tempo: [['Top', .6], ['Lowering', 1.9], ['Bottom', .15], ['Rising', 1.4]], camera: { pos: [3.5, 1.4, 3.6], target: [0, 0.85, 0], minDistance: 0.8, orbit: { r: 4.8, y: 1.1, cz: 0 } } });
