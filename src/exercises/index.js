@@ -38,4 +38,9 @@ export const EXERCISES = [
   { id: 'skull-crusher', name: 'Skull crusher', style: 'Barbell, behind the head', load: () => import('./skull-crusher/exercise.js') },
   { id: 'dumbbell-fly', name: 'Dumbbell fly', style: 'Flat bench', load: () => import('./dumbbell-fly/exercise.js') },
   { id: 'dip', name: 'Dip', style: 'Parallel bars', load: () => import('./dip/exercise.js') },
+  { id: 'hip-thrust', name: 'Hip thrust', style: 'Barbell, back on a bench', load: () => import('./hip-thrust/exercise.js') },
+  { id: 'stiff-legged-deadlift', name: 'Stiff-legged deadlift', style: 'Barbell, from the floor each rep', load: () => import('./stiff-legged-deadlift/exercise.js') },
+  { id: 'walking-lunge', name: 'Walking lunge', style: 'Dumbbells at the sides', load: () => import('./walking-lunge/exercise.js') },
+  { id: 'front-squat', name: 'Front squat', style: 'Barbell, clean grip', load: () => import('./front-squat/exercise.js') },
+  { id: 'goblet-squat', name: 'Goblet squat', style: 'Kettlebell held by the horns', load: () => import('./goblet-squat/exercise.js') },
 ];
