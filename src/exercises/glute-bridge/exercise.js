@@ -10,6 +10,7 @@ export default {
   legend: [['Glute max', 1], ['Hamstrings', .5], ['Adductors', .3], ['Lower back', .3]], weights: { gmaxL: 1, gmaxR: 1, hamL: .5, hamR: .5, addL: .3, addR: .3, erecL: .3, erecR: .3 },
   curl: CURL, length: repLength(TEMPO), tempo: TEMPO,
   camera: { pos: [2.9, 1.1, 2.4], target: [0, .25, .4], minDistance: .8, orbit: { r: 3.6, y: 1.0, cz: .4 } }, load: 'Body weight',
+  prepareRig(rig) { this.grip = { L: openHand(rig, 'L', HAND), R: openHand(rig, 'R', HAND) }; }, // the clipping check reads the hand's shape from grip
   create(rig) {
     const hands = { L: openHand(rig, 'L', HAND), R: openHand(rig, 'R', HAND) }, floor = { p: [0, 0, 0], n: [0, 1, 0] }, frameAt = t => { const d = repDepth(TEMPO, t); return { ...sampleRep(TABLE.frames, d.p), phase: d.phase }; };
     return {

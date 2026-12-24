@@ -11,7 +11,7 @@ import { HAND } from '../../src/exercises/glute-bridge/hand.js';
 import { leg, footQ } from './legs.mjs';
 import { smooth } from './lifts.mjs';
 const K = 41, CURL = .55, GAP = .0005, X = new V(1, 0, 0), S = solver(rig), HANDS = { L: openHand(rig, 'L', HAND), R: openHand(rig, 'R', HAND) };
-const C = { stance: .25, out: 8, shinTop: 4, raise: 26, handX: .40, handOut: 8 };   // m, deg: ankle to ankle, toes out, shin past upright at the top, trunk tipped at the top, hands from the middle, fingers out
+const C = { stance: .25, out: 8, shinTop: -4, raise: 28.5, handX: .40, handOut: 8 };   // m, deg: ankle to ankle, toes out, shin past upright at the top, trunk tipped at the top, hands from the middle, fingers out
 const ids = { back: part(rig, /^(chest|spine)$/).filter(i => Math.abs(rig.d.pos[i * 3]) < .17), butt: part(rig, /^(hips|thigh.)$/), head: part(rig, /^head$/), foot: part(rig, /^(foot|toes)L$/), hand: part(rig, /^(hand|f\d\d)L$/), fore: part(rig, /^forearmL$/), upper: part(rig, /^upperarmL$/) };
 const root = [0, 0, 0], place = p => { rig.apply(p, CURL, HANDS); rig.root.position.set(...root); rig.root.updateMatrixWorld(true); }, skin = p => { place(p); return rig.skinned(); };
 // lying: rib cage flat, the pelvis turned until buttocks and back both rest on the floor
@@ -30,7 +30,7 @@ const legs = (pose, prev) => { const b = pelvis(), L = {}; for (const s of ['L',
 const flat = s => { const m = s === 'L' ? 1 : -1, f = new V(m * Math.sin(C.handOut * R), 0, Math.cos(C.handOut * R)), pn = rig.palmNormal(s), f0 = rig.restDir('f31' + s), b = (u, v) => { const w = v.clone().normalize(), n = u.clone().addScaledVector(w, -u.dot(w)).normalize(); return new M4().makeBasis(n, w, new V().crossVectors(n, w)); }; return new Q().setFromRotationMatrix(b(new V(0, -1, 0), f).multiply(b(pn, f0).transpose())); };
 const la = S.H('forearmL').distanceTo(S.H('upperarmL')), lf = S.H('handL').distanceTo(S.H('forearmL'));
 function arms(pose, prev, last) { const chest = S.chestOf(), out = {}; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1, a = S.solveArm(s, chest, { W: new V(m * W.x, W.y, W.z), q: flat(s), E: new V(m * E.x, E.y, E.z) }, prev?.[s], { elbowW: .01, wrist: [-30, 30], twist: 9.5, wristW: 30, sideW: 20 }); out[s] = a.p; out.c = a.c; S.setArm(s, pose, S.arm(s, a.p, chest), chest, last); } place(pose); return out; }
-{ const pose = lie(0); legs(pose); const sh = rig.shoulderAt('L', new V(.35, -1, 0).normalize()).applyMatrix4(S.chestOf().m); W = new V(C.handX, .04, sh.z + (la + lf) * .89); E = new V((sh.x + W.x) / 2 + .04, .05, sh.z + la * .89); let prev;
+{ const pose = lie(0); legs(pose); const sh = rig.shoulderAt('L', new V(.35, -1, 0).normalize()).applyMatrix4(S.chestOf().m); W = new V(C.handX, .04, sh.z + (la + lf) * .86); E = new V((sh.x + W.x) / 2 + .04, .05, sh.z + la * .86); let prev;
   for (let k = 0; k < 12; k++) { prev = arms(pose, prev); const P = rig.skinned(); W.y += GAP - low(P, ids.hand); E.y += GAP - Math.min(low(P, ids.fore), low(P, ids.upper)); } }
 const frames = [], log = []; let last, prev;
 for (let k = 0; k < K; k++) { const p = k / (K - 1), pose = lie(p), L = legs(pose, last); prev = arms(pose, prev, last); last = pose; frames.push({ pose, root: root.slice() });

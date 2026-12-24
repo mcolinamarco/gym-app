@@ -43,9 +43,9 @@ export const LIFTS = {
     weight(p, { chest, cfg }) { const bar = new V(...BACK).applyMatrix4(chest.m).setX(0); return { bar, T: onBar(bar, cfg.gripX) }; },
     arms: () => ({ wrist: 0, flexW: 12, bend: [10, 150], side: [-19, 30], sideW: .3, axisTol: 1, elbow: [.27, -.95, -.1], elbowFrame: 'chest', elbowW: .15, starts: [[-.1, 0, -2.2, 2.4, -.6, .3, -.3]] }) },
   // p = 0 is the bar on the floor. Lead: Barbell Logic "Gym Shorts: Sumo Deadlift", side view 29.25-31.75 s, front view 19.75-23 s.
-  'sumo-deadlift': { stance: 0.74, toeOut: 38.6, kneeOut: -6.7, load: 0.8, grip: 'bar28', gripX: 0.227,
+  'sumo-deadlift': { stance: 0.74, toeOut: 38.6, kneeOut: -6.74, load: 0.8, grip: 'bar28', gripX: 0.227,
     pose: track({ lean: [[0, 47.5], [.25, 46.5], [.5, 42], [.7, 29], [.86, 13], [1, -3]], knee: [[0, 95], [.25, 73], [.5, 52], [.7, 34], [.86, 17], [1, 4]], neck: [[0, -14], [1, 0]], head: [[0, -12], [1, 0]] }),
-    over: () => -0.01, barZ: smooth([[0, .053], [.125, .044], [.25, .042], [.375, .042], [.5, .048], [.625, .047], [.75, .041], [.875, .052], [1, .070]], .1),
+    over: () => -0.01, barZ: smooth([[0, .054], [.125, .047], [.25, .042], [.375, .042], [.5, .048], [.625, .047], [.75, .041], [.875, .052], [1, .070]], .1),
     weight(p, { chest, cfg }) { const S = shoulder(chest, [.05, -1, 0]), z = cfg.mid + cfg.barZ(p), r = cfg.reach ?? .668, bar = new V(0, S.y - Math.sqrt(r * r - (S.x - cfg.gripX) ** 2 - (S.z - z) ** 2), z); return { bar, T: onBar(bar, cfg.gripX) }; },
     arms: () => ({ wrist: 0, bend: [2, 9], flexW: 5, fore: 30, foreW: 12 }) },
 };

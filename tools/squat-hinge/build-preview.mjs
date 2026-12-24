@@ -1,11 +1,13 @@
-// Builds the review page of the five squat and hinge exercises: the app's own code, a picker, and close-up views of each hand.
-// Usage: node tools/squat-hinge/build-preview.mjs <output folder>
+// Builds the review page of one batch of squat and hinge exercises: the app's own code, a picker, and close-up views of each hand.
+// Usage: node tools/squat-hinge/build-preview.mjs <output folder> [26-50 | 51-75]
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), out = process.argv[2]; if (!out) throw new Error('usage: node tools/squat-hinge/build-preview.mjs <output folder>');
-const KEEP = ['hip-thrust', 'stiff-legged-deadlift', 'walking-lunge', 'front-squat', 'goblet-squat'];
+const SETS = { '26-50': { ids: ['hip-thrust', 'stiff-legged-deadlift', 'walking-lunge', 'front-squat', 'goblet-squat'], names: 'hip thrust, stiff-legged deadlift, walking lunge, front squat, goblet squat', title: 'Squat and hinge preview', count: 'five' },
+  '51-75': { ids: ['smith-squat', 'sumo-deadlift', 'back-extension', 'glute-bridge', 'step-up', 'reverse-lunge'], names: 'Smith machine squat, sumo deadlift, back extension, glute bridge, step-up, reverse lunge', title: 'Squat, deadlift and glute preview', count: 'six' } };
+const SET = SETS[process.argv[3] ?? '26-50'], KEEP = SET.ids;
 fs.mkdirSync(out, { recursive: true }); for (const d of ['src', 'vendor']) fs.cpSync(path.join(root, d), path.join(out, d), { recursive: true });
 let h = fs.readFileSync(path.join(root, 'exercise.html'), 'utf8'); const put = (a, b) => { if (!h.includes(a)) throw new Error('exercise.html changed: ' + a); h = h.replace(a, () => b); };
-put('<title>Exercise</title>', '<title>Squat and hinge preview</title>\n<meta name="claude:search" content="Interactive 3D preview of five squat and hinge exercises (hip thrust, stiff-legged deadlift, walking lunge, front squat, goblet squat) on an anatomical figure. Pick an exercise, play or scrub the rep, rotate the figure, and switch to a close-up of either hand. Dark page, orange muscle shading.">');
+put('<title>Exercise</title>', `<title>${SET.title}</title>\n<meta name="claude:search" content="Interactive 3D preview of ${SET.count} squat and hinge exercises (${SET.names}) on an anatomical figure. Pick an exercise, play or scrub the rep, rotate the figure, and switch to a close-up of either hand. Dark page, orange muscle shading.">`);
 put('<link rel="icon" href="icon.svg" type="image/svg+xml">\n', '');
 put('</style>', '.pick{pointer-events:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;font:inherit;font-size:16px;margin:0 0 8px;max-width:100%}\n</style>');
 put('<a class="back" href="./">‹ All exercises</a>', '<select class="pick" id="pick" aria-label="Exercise"></select>');
@@ -17,7 +19,7 @@ h = h.slice(0, h.indexOf('<script type="module">')) + `<script type="module">
 import { EXERCISES as ALL } from './src/exercises/index.js';
 import { play } from './src/core/player.js';
 import * as THREE from 'three';
-const EXERCISES = ['hip-thrust', 'stiff-legged-deadlift', 'walking-lunge', 'front-squat', 'goblet-squat'].map(id => ALL.find(e => e.id === id));
+const EXERCISES = ${JSON.stringify(KEEP)}.map(id => ALL.find(e => e.id === id));
 const $ = id => document.getElementById(id), pick = $('pick'), views = [...$('views').children], p = new THREE.Vector3(), q = new THREE.Quaternion();
 for (const e of EXERCISES) pick.append(new Option(e.name, e.id));
 let now = null, view = '', shown = '', home = null, turn = 0;
@@ -45,7 +47,7 @@ async function show(id) {
 }
 pick.onchange = () => { try { history.replaceState(null, '', '#' + pick.value); } catch {} show(pick.value); };
 addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && id !== pick.value) show(id); });
-show(location.hash.slice(1) || 'hip-thrust');
+show(location.hash.slice(1) || '${KEEP[0]}');
 </script>
 </body>
 </html>
