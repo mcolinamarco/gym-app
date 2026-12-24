@@ -41,7 +41,7 @@ export const L1 = H('shinL').distanceTo(H('thighL')), L2 = H('footL').distanceTo
 export const boneQ = n => rig.bones[rig.bi[n]].getWorldQuaternion(new Q());
 export const skinM = n => { const i = rig.bi[n]; return new M4().copy(rig.bones[i].matrixWorld).multiply(rig.skeleton.boneInverses[i]); };
 
-// ---- arms: p = [upper arm x, z, turn; elbow bend from straight; forearm turn; wrist flex; wrist side] ----
+// ---- arms: p = [upper arm x, z, turn; elbow bend from straight; forearm turn; wrist flex; wrist side; and, when h.twist allows it, the hand turning a few degrees on the forearm under load] ----
 const AF = { L: armFrame(rig, 'L'), R: armFrame(rig, 'R') }, MK = {};
 export function useGrip(name) { GRIP = handGrip(name); for (const s of ['L', 'R']) { const m = gripMarker(rig, s, name); MK[s] = { c: m.position.clone(), ax: X.clone().applyQuaternion(m.quaternion) }; m.removeFromParent(); } }
 useGrip('bar28');
@@ -49,7 +49,7 @@ export function arm(s, p, chest) {
   const F = AF[s], k = s === 'L' ? 1 : -1, n = 'upperarm' + s;
   const qu = chest.q.clone().multiply(N[par(n)].clone().invert()).multiply(new Q().setFromAxisAngle(X, p[0])).multiply(new Q().setFromAxisAngle(Z, k * p[1])).multiply(N[n]).multiply(new Q().setFromAxisAngle(F.u, k * p[2]));
   const qf = qu.clone().multiply(new Q().setFromAxisAngle(F.hinge, p[3] - F.bend0)).multiply(new Q().setFromAxisAngle(F.f, k * p[4]));
-  const qh = qf.clone().multiply(new Q().setFromAxisAngle(F.flexAx, p[5])).multiply(new Q().setFromAxisAngle(F.sideAx, p[6]));
+  const qh = qf.clone().multiply(new Q().setFromAxisAngle(F.f, k * (p[7] ?? 0))).multiply(new Q().setFromAxisAngle(F.flexAx, p[5])).multiply(new Q().setFromAxisAngle(F.sideAx, p[6]));
   const S = rig.shoulderAt(s, F.u.clone().applyQuaternion(chest.q.clone().invert().multiply(qu))).applyMatrix4(chest.m), E = H('forearm' + s).clone().sub(H('upperarm' + s)).applyQuaternion(qu).add(S), Wr = H('hand' + s).clone().sub(H('forearm' + s)).applyQuaternion(qf).add(E);
   return { qu, qf, qh, S, E, W: Wr, c: MK[s].c.clone().applyQuaternion(qh).add(Wr), ax: MK[s].ax.clone().applyQuaternion(qh) };
 }
@@ -58,9 +58,10 @@ const soft = (v, lo, hi, w) => (v < lo ? v - lo : v > hi ? v - hi : 0) / w;
 function residuals(s, p, chest, T, prev, h) {
   const a = arm(s, p, chest), r = [(a.c.x - T.c.x) / 0.0005, (a.c.y - T.c.y) / 0.0003, (a.c.z - T.c.z) / 0.0003], x = new V().crossVectors(a.ax, T.ax); const at = h.axisTol ?? 0.1; r.push(x.x / at / R, x.y / at / R, x.z / at / R, a.ax.dot(T.ax) < 0 ? 1000 : 0);
   const D = p.map(v => v / R), fl = h.flex ?? [-35, 35];
-  r.push((D[5] - (h.wrist ?? 0)) / (h.flexW ?? 12), (D[6] - 3) / 8, soft(D[5], ...fl, 1), soft(D[6], ...(h.side ?? [-10, 22]), h.sideW ?? 1), (D[4] - (h.fore ?? 0)) / (h.foreW ?? 60), soft(D[4], -75, 75, 1.5), soft(D[3], h.bend?.[0] ?? 4, h.bend?.[1] ?? 145, 0.5), (D[2] - (h.turn ?? 0)) / 45);
+  r.push((D[5] - (h.wrist ?? 0)) / (h.flexW ?? 12), (D[6] - 3) / 8, soft(D[5], ...fl, 1), soft(D[6], ...(h.side ?? [-10, 22]), h.sideW ?? 1), (D[4] - (h.fore ?? 0)) / (h.foreW ?? 60), soft(D[4], ...(h.foreLim ?? [-75, 75]), h.foreLimW ?? 1.5), soft(D[3], h.bend?.[0] ?? 4, h.bend?.[1] ?? 145, 0.5), (D[2] - (h.turn ?? 0)) / (h.turnW ?? 45));
   if (h.elbow) { const k = s === 'L' ? 1 : -1, e = a.E.clone().sub(a.S).normalize(), g = h.elbowFrame === 'chest' ? new V(k * h.elbow[0], h.elbow[1], h.elbow[2]).applyQuaternion(chest.q).toArray().map((v, i) => i ? v : k * v) : h.elbow; r.push((e.x - k * g[0]) / (h.elbowW ?? 0.05), (e.y - g[1]) / (h.elbowW ?? 0.05) , (e.z - g[2]) / (h.elbowW ?? 0.05)); }
-  if (prev) for (let i = 0; i < 7; i++) r.push((p[i] - prev[i]) / R / (h.calm ?? 25));
+  if (h.twist) r.push(D[7] / 6, soft(D[7], -h.twist, h.twist, 0.5));
+  if (prev) for (let i = 0; i < p.length; i++) r.push((p[i] - prev[i]) / R / (h.calm ?? 25));
   return r;
 }
 export function lsq(f, p0) {
@@ -73,7 +74,7 @@ export function lsq(f, p0) {
   return { p, c };
 }
 const STARTS = [[-0.1, 0, 0, 0.3, 0, 0, 0], [0.5, 0.4, -0.7, 1.6, -0.5, 0, 0], [0.5, 0.4, 0.7, 1.6, 0.5, 0, 0], [0, 0, 0.6, 0.3, 1, 0, 0], [0, 0, -0.6, 1.5, 1, 0, 0], [-0.8, 0.2, 0, 1, 0.5, 0, 0], [0.4, 0.5, 1.2, 2.2, 0.8, -0.3, 0], [0.4, 0.5, -1.2, 2.2, 0.8, -0.3, 0], [-0.5, 0.2, 0.5, 2.4, 0.9, -0.3, 0], [-0.5, 0.2, -0.5, 2.4, 0.9, 0, 0], [-0.3, 0.1, 0.3, 2.2, -1, 0, 0], [0, 0.1, 0.9, 0.3, -1.1, 0, 0], [0, 0.1, -0.9, 0.3, -1.1, 0, 0], [-2.6, 0.3, 0, 0.4, 0.6, 0, 0], [-2.6, 0.3, 1, 0.4, 0.6, 0, 0], [-2.6, 0.3, -1, 0.4, 0.6, 0, 0]];
-export const solveArm = (s, chest, T, prev, h) => (prev ? [prev] : h.starts ?? STARTS).map(p => lsq(q => residuals(s, q, chest, T, prev, h), p)).sort((a, b) => a.c - b.c)[0];
+export const solveArm = (s, chest, T, prev, h) => (prev ? [prev] : (h.starts ?? STARTS).map(p => h.twist ? [...p, 0] : p)).map(p => lsq(q => residuals(s, q, chest, T, prev, h), p)).sort((a, b) => a.c - b.c)[0];
 
 // feet: standing width (ankle to ankle), toes turned out; sole on the floor
 export function feet(cfg) {

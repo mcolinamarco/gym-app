@@ -11,4 +11,6 @@ export const EXERCISES = [
   { id: 'squat', name: 'Squat', style: 'Barbell, high bar', load: () => import('./squat/exercise.js') },
   { id: 'deadlift', name: 'Deadlift', style: 'Barbell, conventional', load: () => import('./deadlift/exercise.js') },
   { id: 'overhead-press', name: 'Overhead press', style: 'Barbell, standing', load: () => import('./overhead-press/exercise.js') },
+  { id: 'barbell-row', name: 'Barbell row', style: 'Bent over, overhand grip', load: () => import('./barbell-row/exercise.js') },
+  { id: 'barbell-curl', name: 'Barbell curl', style: 'Straight bar, standing', load: () => import('./barbell-curl/exercise.js') },
 ];
