@@ -30,6 +30,9 @@ No build step: it is a static site.
   (exercises still pose the arm relative to the chest). `tools/shoulders.mjs` checks that the shoulder has no dent.
   With the arm above 95 degrees `shoulder-smooth.js` relaxes the skin round the joint, which would otherwise fold. An exercise that
   reaches straight ahead (press lockout, row, fly) should start it lower: `prepareRig: rig => rig.smooth.from(45, 80)`.
+- `tools/body/fit-arms.mjs <body from build_body.py> <output>` then corrects the arm and hand proportions from published measurements;
+  `tools/body/measure.mjs` prints the body next to those measurements. Run it after any change to the body.
+- `tools/build-body-compare.mjs` builds a review page that switches between two versions of the body.
 - `tools/solve-grip.mjs` closes the hand round each handle size (`grip-data.js`); `tools/solve-open-hands.mjs` lays the
   open hand on the hip and the wall (`hand-rest-data.js`).
 - `tools/fit-body.mjs <earlier checkout> <exercise>` makes each `table.js`: legs and trunk from the earlier, video-measured
