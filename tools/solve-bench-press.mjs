@@ -27,19 +27,20 @@ for (let k = 0; k < 4; k++) { place(base); for (const s of ['L', 'R']) { const m
 const chest = S.chestOf(), sh = rig.shoulderAt('L', new V(0.2, 0, 1)).applyMatrix4(chest.m); P = rig.skinned();
 const mid = part(rig, /^(chest|spine)$/).filter(i => Math.abs(rig.d.pos[i * 3]) < 0.16), spot = new V(0, TOUCH_Y, 0.138).applyMatrix4(chest.m).z;
 let yb = 1; while (!mid.some(i => Math.hypot(P[i * 3 + 1] - yb, P[i * 3 + 2] - spot) < BAR.r + 0.001)) yb -= 0.0002; yb += 0.0002;   // lowered until it meets the chest
-// top: arms straight but not locked, bar over the shoulder joint
+// top: arms almost straight (elbows 12 deg short of locked), bar over the shoulder joint
 const Fl = S.H('handL').distanceTo(S.H('forearmL')), prev = {}, frames = [], bottom = new V(0, yb, spot);
-const reach = y => { const a = S.solveArm('L', chest, { c: new V(GRIP, y, sh.z), ax: new V(-1, 0, 0) }, null, {}); return a.p[3] / R - 8; };
-const yt = bisect(reach, sh.y + 0.45, sh.y + 0.62, 14), top = new V(0, yt, sh.z);
+const reach = y => { const a = S.solveArm('L', chest, { c: new V(GRIP, y, sh.z), ax: new V(-1, 0, 0) }, null, { wrist: [-35, -15], wristW: 20 }); return a.p[3] / R - 12; };
+const yt = bisect(reach, sh.y + 0.45, sh.y + 0.75, 16), top = new V(0, yt, sh.z);
+const SLOW = 0.3; // the bar slows as the elbows straighten, so they do not snap (judgement)
 let lastPose = null;
 for (let k = 0; k < K; k++) {
-  const u = k / (K - 1), bar = bottom.clone().lerp(top, u), pose = structuredClone(base); // solved from the bottom up
+  const u = k / (K - 1), bar = bottom.clone().lerp(top, u * (1 + SLOW) - SLOW * u ** 3), pose = structuredClone(base); // solved from the bottom up
   for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1, c = new V(m * GRIP, bar.y, bar.z);
     // forearm upright under the bar at the chest
     const a = S.solveArm(s, chest, { c, ax: new V(-m, 0, 0), E: c.clone().add(new V(0, -Fl - 0.06, 0.01)) }, prev[s], { elbowW: 0.03 + 0.1 * u, wrist: [-35, -15], wristW: 20 } /* wrist bent back a little, bar over the forearm (judgement) */);
     prev[s] = a.p; S.setArm(s, pose, S.arm(s, a.p, chest), chest, lastPose); }
   lastPose = pose; place(pose); frames.unshift({ pose, root, bar: bar.toArray() });
-  if (k % 10 === 0) { const a = S.armAngles('L'); const j = n => S.H(n).clone().applyMatrix4(S.skin(n)).toArray().map(x => (x * 100).toFixed(1)).join(' '); console.log('S', j('upperarmL'), '| E', j('forearmL'), '| W', j('handL')); console.log((1 - u).toFixed(2), 'bar', bar.toArray().map(x => x.toFixed(3)).join(','), 'elbow', a.elbow.toFixed(0), 'off', a.offHinge.toFixed(0), 'forearm', a.forearm.toFixed(0), 'wrist', a.wristFlex.toFixed(0), a.wristSide.toFixed(0), 'arm from trunk', S.fromTrunk('L').toFixed(0)); }
+  if (k % 10 === 0) { const a = S.armAngles('L'); console.log((1 - u).toFixed(2), 'bar', bar.toArray().map(x => x.toFixed(3)).join(','), 'elbow', a.elbow.toFixed(0), 'off', a.offHinge.toFixed(0), 'forearm', a.forearm.toFixed(0), 'wrist', a.wristFlex.toFixed(0), a.wristSide.toFixed(0), 'arm from trunk', S.fromTrunk('L').toFixed(0)); }
 }
 console.log('spine', (sp / R).toFixed(1), 'head', (hd / R).toFixed(1), 'travel down', (yt - yb).toFixed(3), 'toward feet', (spot - sh.z).toFixed(3), 'legs', JSON.stringify(S.legAngles('L'), (k, v) => typeof v === 'number' ? Math.round(v) : v));
 P = rig.skinned(); let front = -9; for (const i of ids.but) if (Math.abs(P[i * 3]) < 0.14 && P[i * 3 + 1] < BENCH + 0.02 && P[i * 3 + 1] > BENCH - 0.02) front = Math.max(front, P[i * 3 + 2]);
