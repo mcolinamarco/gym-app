@@ -71,9 +71,11 @@ if (M.press) {
     const s = solve(p => { const e = g({ hip: p[0] / R, knee: p[1] / R }).sub(foot); return [e.y * 1e4, e.z * 1e4]; }, legAt.p); legAt.p = s.p; return { hip: s.p[0] / R, knee: s.p[1] / R }; };
   const reset = () => { legAt.p = [M.start.hip * R, M.start.knee * R]; };
   let lo = 0, hi = 0.02; reset(); while (legAt(hi).knee < M.end.knee) { lo = hi; hi += 0.02; } for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; legAt(m).knee < M.end.knee ? lo = m : hi = m; } const travel = hi; reset();
-  for (let k = 0; k < K; k++) { const a = legAt(travel * k / (K - 1)); // the foot keeps its angle in the world, so the ankle takes up the difference
-    angles.push({ ...M.start, ...a, ankle: M.start.ankle + (a.knee - a.hip) - (M.start.knee - M.start.hip) }); }
-  rail = { dir, travel };
+  // even steps of knee bend: near a straight knee a little sled travel is a lot of bend, so even steps of travel would jerk
+  const slides = [];
+  for (let k = 0; k < K; k++) { const want = M.start.knee + (M.end.knee - M.start.knee) * k / (K - 1); let a = 0, b = travel; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; legAt(m).knee < want ? a = m : b = m; } slides.push(k ? b : 0); const g = legAt(slides[k]);
+    angles.push({ ...M.start, ...g, ankle: M.start.ankle + (g.knee - g.hip) - (M.start.knee - M.start.hip) }); } // the foot keeps its angle on the plate, so the ankle takes up the difference
+  rail = { dir, travel, slides };
 } else for (let k = 0; k < K; k++) angles.push(mix(M.start, M.end, k / (K - 1)));
 const frames = angles.map(a => ({ pose: legPose(a) }));
 
@@ -105,7 +107,7 @@ for (const f of frames) Object.assign(f.pose, armPose);
 
 // ---- 6. write it ----
 const round = x => typeof x === 'number' ? +x.toFixed(5) : x?.isVector3 ? round(x.toArray()) : Array.isArray(x) ? x.map(round) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, round(v)])) : x;
-frames.forEach((f, k) => { f.root = root; f.leg = [angles[k].hip, angles[k].knee, angles[k].ankle]; for (const key in rollers) f[key] = move(rollers[key].path[k]); if (rail) f.slide = [-rail.travel * k / (K - 1)]; });
+frames.forEach((f, k) => { f.root = root; f.leg = [angles[k].hip, angles[k].knee, angles[k].ankle]; for (const key in rollers) f[key] = move(rollers[key].path[k]); if (rail) f.slide = [-rail.slides[k]]; });
 show(frames[0].pose, root); let sole = null;
 if (rail) { // the plate lies against the soles
   const P = rig.skinned(), n = new V(0, -Math.sin(M.press.plate * R), -Math.cos(M.press.plate * R)); let lo = 9, pts = []; for (let i = 0; i < nv; i++) if (/^(foot|toes)/.test(name(i))) { const q = new V(0, P[i * 3 + 1], P[i * 3 + 2]); lo = Math.min(lo, q.dot(n)); pts.push(q); }
