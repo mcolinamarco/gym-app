@@ -28,6 +28,8 @@ No build step: it is a static site.
   `MH_DATA` and the body settings in `CFG` (`mh/BUILD_COMMAND.txt` in the project's source zip).
 - The shoulder: `rig.js` hangs each arm from a collarbone that lifts and draws back as the arm is raised, by itself
   (exercises still pose the arm relative to the chest). `tools/shoulders.mjs` checks that the shoulder has no dent.
+  With the arm above 95 degrees `shoulder-smooth.js` relaxes the skin round the joint, which would otherwise fold. An exercise that
+  reaches straight ahead (press lockout, row, fly) should start it lower: `prepareRig: rig => rig.smooth.from(45, 80)`.
 - `tools/solve-grip.mjs` closes the hand round each handle size (`grip-data.js`); `tools/solve-open-hands.mjs` lays the
   open hand on the hip and the wall (`hand-rest-data.js`).
 - `tools/fit-body.mjs <earlier checkout> <exercise>` makes each `table.js`: legs and trunk from the earlier, video-measured
@@ -36,12 +38,23 @@ No build step: it is a static site.
 - `tools/check-earlier.mjs <checkout> <exercise>` runs the arm and hand checks on an earlier version.
 - `tools/build-preview.mjs <folder>` builds a review page with every exercise and hand close-ups.
 
+## Adding an exercise
+
+`create()` returns `placed`, `table`, `poseAt(t)` and `update(t)` like the others, plus `supports()`, `loads()` and `handles(side)`,
+described at the top of `tools/contact.mjs`. From those the check tests, in every pose, that nothing sinks into a support, that
+the hands stay on their handles, and that the body is in balance: standing, seated, lying on a bench, in a push-up, hanging
+from a bar, or pulled by a cable. It treats each pose as still, so it can't judge speed or effort.
+
+- Handle sizes with a solved grip: `bar28` (barbell, straight or lat bar, rope), `handle29`, `db32` (dumbbell, cable handle, pull-up bar).
+- Shading: besides `delt` and `trap` there are `deltf`, `delts`, `deltr` (front, side, rear shoulder) and `midback` (rhomboids, middle trapezius).
+
 ## Checks
 
 ```
 npm install
 npm run check                 # all exercises
 npm run check -- pogo-hops    # one exercise
+npm run test:checks           # tests of the contact and balance rule itself
 ```
 
 ## Run locally

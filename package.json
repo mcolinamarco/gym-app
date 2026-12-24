@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "check": "node tools/check.mjs",
+    "test:checks": "node --test tools/contact.test.mjs",
     "serve": "npx --yes serve@14.2.4 -l 5173 ."
   },
   "devDependencies": {

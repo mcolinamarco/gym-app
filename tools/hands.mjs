@@ -28,7 +28,9 @@ export function handChecks(rig, inst, id) {
     const pad = {}, dir = {}; for (let f = 1; f <= 5; f++) for (let j = 1; j <= 3; j++) { const n = `f${f}${j}${s}`, h = H(n), e = j < 3 ? H(`f${f}${j + 1}${s}`) : rig.T[rig.bi[n]], d = e.clone().sub(h).normalize(), c = new V(); for (const i of byBone[n]) c.add(new V(B[i * 3], B[i * 3 + 1], B[i * 3 + 2])); c.multiplyScalar(1 / byBone[n].length).sub(h); pad[n] = c.addScaledVector(d, -c.dot(d)).normalize(); dir[n] = d; }
     side[s] = { F: armFrame(rig, s), own, back, tips, byBone, edges: [...edges.values()], pad, dir };
   }
-  const handle = s => { // what this hand holds: a point on the handle, its direction, radius and (dumbbells) free length
+  // handles(side) of a newer exercise: { p, a, r, grip, half?, R?, length?, fixed? } = a point on the handle, its direction, its
+  // radius, the solved grip's name; half and R for a handle with wide ends (dumbbell, rope stopper); length = half length
+  const handle = s => { if (inst.handles) { const h = inst.handles(s); return h ? { ...h, p: new V().copy(h.p.isVector3 ? h.p : new V(...h.p)), a: (h.a.isVector3 ? h.a.clone() : new V(...h.a)).normalize() } : null; } // what this hand holds: a point on the handle, its direction, radius and (dumbbells) free length
     const db = inst.dumbbells?.[s] || (inst.bigDumbbell && inst.bigDumbbell.parent === rig.bones[rig.bi['hand' + s]] ? inst.bigDumbbell : null), k = s === 'L' ? 1 : -1;
     if (db) return { p: db.getWorldPosition(new V()), a: new V(0, 1, 0).applyQuaternion(db.getWorldQuaternion(new Q())), r: 0.016, half: inst.bigDumbbell ? 0.0615 : 0.064, R: 0.027 };
     if (!inst.bar) return null;

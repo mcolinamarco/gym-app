@@ -1,0 +1,32 @@
+// Tests of the shared contact and balance rule (contact.mjs): simple cases worked out by hand, then real poses of
+// exercises that are already approved, right and deliberately wrong.   node --test tools/contact.test.mjs
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
+import { Rig, decode } from '../src/core/rig.js'; import { META, BODY } from '../src/core/body_c.js'; import { EXERCISES } from '../src/exercises/index.js';
+import { balance, bodyMass, centreOfMass, contactCheck, surface, pushOnly } from './contact.mjs';
+const V = THREE.Vector3, up = new V(0, 1, 0), at = (x, y, z, n = up, from = 'floor', mu = 0.5) => ({ p: new V(x, y, z), n, mu, from });
+const patch = (x0, x1, y, z0, z1, from, mu) => [[x0, z0], [x0, z1], [x1, z0], [x1, z1]].map(([x, z]) => at(x, y, z, up, from, mu));
+const feet = patch(-0.15, 0.15, 0, -0.05, 0.2, 'feet'), bar = [-0.335, -0.265, 0.265, 0.335].map(x => ({ p: new V(x, 2.2, 0), from: 'hand' }));
+const ok = o => balance(o).holds;
+
+test('standing: inside the feet yes, ahead of the toes no', () => { assert(ok({ com: new V(0, 1, 0.05), contacts: feet })); assert(!ok({ com: new V(0, 1, 0.25), contacts: feet })); assert(!ok({ com: new V(0.2, 1, 0.05), contacts: feet })); });
+test('room to spare is the distance to the edge', () => { assert.equal(balance({ com: new V(0, 1, 0.188), contacts: feet }).room(), 0.01); assert.equal(balance({ com: new V(0, 1, 0.075), contacts: feet }).room(), 0.03); });
+test('a load in front moves the balance point: 0.5 body weight 0.45 m ahead shifts it 0.15 m', () => { const l = z => [{ p: new V(0, 0.5, z), f: [0, -0.5, 0] }]; assert(ok({ com: new V(0, 1, 0), loads: l(0.45), contacts: feet })); assert(!ok({ com: new V(0, 1, 0), loads: l(0.7), contacts: feet })); });
+test('hanging: only with the body under the bar', () => { assert(ok({ com: new V(0, 1.1, 0), contacts: [], holds: bar })); assert(!ok({ com: new V(0, 1.1, 0.1), contacts: [], holds: bar })); });
+test('nothing holds the body', () => assert(!ok({ com: new V(0, 1, 0), contacts: [] })));
+test('floors push, they never pull', () => assert(!ok({ com: new V(0, 1, 0), loads: [{ p: new V(0, 1, 0), f: [0, 1.5, 0] }], contacts: feet })));
+test('push-up: weight between hands and toes', () => { const c = [...patch(-0.3, 0.3, 0, 0.0, 0.15, 'hands'), ...patch(-0.1, 0.1, 0, -1.45, -1.4, 'toes')], b = balance({ com: new V(0, 0.4, -0.45), contacts: c }); assert(b.holds); const h = b.carried.hands.y; assert(h > 0.62 && h < 0.77, 'hands carry ' + h); assert(!ok({ com: new V(0, 0.4, 0.3), contacts: c })); });
+test('cable pulling forward: friction must hold the feet', () => { const pull = f => [{ p: new V(0, 0.1, 0.3), f: [0, 0, f] }]; assert(ok({ com: new V(0, 1, 0.05), loads: pull(0.3), contacts: feet })); assert(!ok({ com: new V(0, 1, 0.05), loads: pull(0.8), contacts: feet })); });
+test('cable at chest height tips the body unless it leans back', () => { const pull = [{ p: new V(0, 1.3, 0.3), f: [0, 0, 0.2] }]; assert(!ok({ com: new V(0, 1, 0.05), loads: pull, contacts: feet })); assert(ok({ com: new V(0, 1, -0.2), loads: pull, contacts: feet })); });
+test('pulldown: a pull above body weight needs the thigh pad', () => { const seat = patch(-0.2, 0.2, 0.5, -0.2, 0.15, 'seat'), pad = [at(-0.15, 0.68, 0.3, new V(0, -1, 0), 'pad'), at(0.15, 0.68, 0.3, new V(0, -1, 0), 'pad')], loads = [{ p: new V(0, 1.5, 0.1), f: [0, 1.1, 0] }], com = new V(0, 0.8, 0); assert(!ok({ com, loads, contacts: seat })); assert(ok({ com, loads, contacts: [...seat, ...pad] })); });
+test('push-only solver leaves the part it cannot reach', () => { const r = pushOnly([[1, 0], [0, 1]], [3, -4]); assert(Math.abs(r.x[0] - 3) < 1e-9 && r.x[1] === 0 && Math.abs(r.miss - 4) < 1e-9); });
+test('surfaces: depth and push direction', () => { const b = surface({ name: 'b', box: { c: [0, 0.4, 0], half: [0.15, 0.05, 0.6] } }), [d, n] = b(new V(0, 0.44, 0)); assert(Math.abs(d + 0.01) < 1e-9 && n.y === 1); assert(Math.abs(b(new V(0, 0.5, 0))[0] - 0.05) < 1e-9);
+  const c = surface({ name: 'c', cyl: { p: [0, 1, 0], a: [1, 0, 0], r: 0.05, half: 0.2 } }); assert(Math.abs(c(new V(0, 1, 0.07))[0] - 0.02) < 1e-9); assert.equal(c(new V(0.3, 1, 0)), null); });
+
+const pose = async (id, f) => { const ex = (await EXERCISES.find(e => e.id === id).load()).default, rig = new Rig(META, decode(META, BODY)); ex.prepareRig?.(rig); const inst = ex.create(rig, new THREE.MeshBasicMaterial()), o = [], floor = { name: 'floor', plane: { p: [0, 0, 0], n: [0, 1, 0] }, parts: /^(foot|toes)/, need: true };
+  for (const t of [0, .15, .3, .5, .7]) { inst.update(t * ex.length); Object.assign(inst, f(inst, floor)); o.push(contactCheck(rig, inst)(rig.skinned())); } return { rig, o }; };
+const barLoad = (dz, m) => i => ({ loads: () => [{ name: 'bar', p: i.bar.position.clone().add(new V(0, 0, dz)), f: [0, -m, 0] }] });
+test('segment masses add up to one body, arms 4.94% each', () => { const rig = new Rig(META, decode(META, BODY)), w = bodyMass(rig), sum = r => w.reduce((a, x, i) => a + (r.test(rig.names[rig.dom[i]]) ? x : 0), 0); assert(Math.abs(sum(/./) - 1) < 1e-9); assert(Math.abs(sum(/^(upperarm|forearm|hand|f\d\d).*L$/) - 0.0494) < 0.0005); rig.apply({}); const c = centreOfMass(rig.skinned(), w); assert(Math.abs(c.x) < 0.01 && c.y > 0.9 && c.y < 1.15, 'centre ' + c.toArray()); });
+test('approved Romanian deadlift is balanced; with the bar 40 cm ahead it is not', async () => { const good = await pose('romanian-deadlift', (i, fl) => ({ supports: () => [fl], ...barLoad(0, 1)(i), handles: () => ({ p: i.bar.position, a: [1, 0, 0], r: 0.014, grip: 'bar28', length: 0.65 }) })); for (const x of good.o) assert.deepEqual(x.faults, []);
+  const bad = await pose('romanian-deadlift', (i, fl) => ({ supports: () => [fl], ...barLoad(0.4, 1)(i) })); assert(bad.o.every(x => x.miss > 0.01)); });
+test('approved trap bar deadlift is balanced', async () => { const { o } = await pose('trap-bar-deadlift', (i, fl) => ({ supports: () => [fl], ...barLoad(0, 1)(i) })); for (const x of o) assert.deepEqual(x.faults, []); });
+test('a body sunk 2 cm into the floor and a hand off its handle are reported', async () => { const { o } = await pose('romanian-deadlift', (i, fl) => ({ supports: () => [{ ...fl, plane: { p: [0, 0.02, 0], n: [0, 1, 0] } }], handles: () => ({ p: i.bar.position.clone().add(new V(0, 0.03, 0)), a: [1, 0, 0], r: 0.014, grip: 'bar28' }) })); const k = o[0].faults.map(f => f[0]).join(); assert(/body inside floor/.test(k) && /hand off its handle/.test(k), k); });

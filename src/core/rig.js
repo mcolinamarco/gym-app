@@ -21,7 +21,8 @@ export function decode(META, BODY) {
 }
 
 export const MUSCLES = ['pec', 'abs1', 'abs2', 'abs3', 'obl', 'delt', 'bic', 'tri', 'fflex', 'fext',
-  'trap', 'lat', 'erec', 'gmax', 'gmed', 'rf', 'vl', 'vm', 'add', 'ham', 'gastm', 'gastl', 'sol', 'tib'];
+  'trap', 'lat', 'erec', 'gmax', 'gmed', 'rf', 'vl', 'vm', 'add', 'ham', 'gastm', 'gastl', 'sol', 'tib',
+  'deltf', 'delts', 'deltr', 'midback'];   // front, side and rear deltoid; rhomboids and middle trapezius
 
 const TWIST_N = 3, DEG = Math.PI / 180;
 
@@ -318,6 +319,9 @@ export class Rig {
       blob('gmed', [k * 0.14, th.y + 0.075, -0.02], [0.06, 0.065, 0.12], (x, y, z) => ss(0.25, 0.5, k * x), (i) => /^(hips|thigh|spine)/.test(this.names[this.dom[i]]));
     }
     blob('trap', [0, sh.y + 0.02, -0.06], [0.16, 0.17, 0.2], (x, y, z) => ss(0.3, 0.5, -z) * 1, (i) => /^(chest|neck|spine)/.test(this.names[this.dom[i]]));
+    // the deltoid's three heads, by which way the skin faces; the middle one overlaps its neighbours a little
+    for (let i = 0; i < nv; i++) { const d = M.delt[i], z = nrm[i * 3 + 2]; if (!d) continue; set('deltf', i, d * ss(0.2, 0.55, z)); set('delts', i, d * band(z, -0.65, -0.3, 0.3, 0.65)); set('deltr', i, d * ss(0.2, 0.55, -z)); }
+    for (const k of [1, -1]) blob('midback', [k * 0.05, sh.y - 0.075, -0.08], [0.052, 0.095, 0.2], (x, y, z) => ss(0.3, 0.5, -z), (i) => /^(chest|spine)/.test(this.names[this.dom[i]]), 2.4);
     // smooth each field across mesh neighbours so contour lines come out clean
     const idx = this.d.idx, nb = Array.from({ length: nv }, () => new Set());
     for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }

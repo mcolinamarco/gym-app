@@ -14,6 +14,7 @@ import { TRAP, insideTrapBar } from '../src/core/props-trapbar.js';
 import { check } from './qa.mjs';
 import { handChecks, kinks, KINK, summary } from './hands.mjs';
 import { shoulderFaults } from './shoulders.mjs';
+import { contactCheck, contactLine } from './contact.mjs';
 import { insideBigDB, WALL } from '../src/exercises/standing-calf-raise/props.js';
 const { EXERCISES } = await import('../src/exercises/index.js');
 const { META, BODY } = await import('../src/core/body_c.js');
@@ -32,6 +33,7 @@ function areaWeights(rig) {
   return { wA, wS };
 }
 
+// The first eight exercises have their own checks below. Every later one uses the shared rule in contact.mjs instead.
 // Per-exercise extra checks. Each returns { problems, ...numbers } for one pose (rig already placed).
 const EXTRA = {
   'split-squat': (rig, inst, P, W) => {
@@ -165,6 +167,7 @@ for (const entry of EXERCISES) {
     inst.update(0); const P0 = rig.skinned(); let h = 9, tz = -9; for (let i = 0; i < nv; i++) if (/^(foot|toes)[LR]$/.test(rig.names[rig.dom[i]]) && P0[i*3+1] < 0.01) { h = Math.min(h, P0[i*3+2]); tz = Math.max(tz, P0[i*3+2]); }
     ctx.heelZ = h; ctx.toeZ = tz; ctx.midZ = (h + tz) / 2;
   }
+  const shared = EXTRA[kind] ? null : contactCheck(rig, inst);
   const hands = handChecks(rig, inst, ex.id), faults = [];
   let bad = 0, self = 0, dbIn = 0, dbFloor = 9, floor = 9; const S = [];
   for (let j = 0; j < N; j++) {
@@ -176,13 +179,14 @@ for (const entry of EXERCISES) {
       if (q.dumbbell) { dbIn += q.dumbbell.bodyVertsInside; n += q.dumbbell.bodyVertsInside; dbFloor = Math.min(dbFloor, q.dumbbell.clearanceAboveFloorCm); } }
     // world position as shown on the page
     inst.update(t); const P = rig.skinned(); let my = 9; for (let i = 1; i < P.length; i += 3) my = Math.min(my, P[i]); floor = Math.min(floor, my);
-    const x = EXTRA[kind](rig, inst, P, W, t, ctx); n += x.problems; if (my < -0.001) n++;
+    const x = shared ? shared(P) : EXTRA[kind](rig, inst, P, W, t, ctx); n += x.problems; if (my < -0.001) n++;
     const h = hands(P); if (j % 4 === 0) h.push(...shoulderFaults(rig, P)); faults.push(...h); n += h.length;
-    S.push(x); if (n) { bad++; if (bad <= 3) console.log('   problem at', t.toFixed(3) + 's', JSON.stringify(x)); }
+    S.push(x); if (n) { bad++; if (bad <= 3) console.log('   problem at', t.toFixed(3) + 's', JSON.stringify(x.faults ?? x)); }
   }
   const line = [`${ex.id}: ${N} poses, poses with a problem: ${bad}`, `self-clipping verts ${self}`];
   if (inst.dumbbells) line.push(`body inside dumbbells ${dbIn}`, `dumbbell lowest ${dbFloor} cm above floor`);
   line.push(`lowest body point ${(floor * 1000).toFixed(1)} mm`);
+  if (shared) line.push(contactLine(S));
   if (kind === 'split-squat') { const fw = S.map(s => s.frontWeight), bi = S.reduce((a, s) => a + s.inBench, 0), bt = Math.round((ex.tempo[0][1] + ex.tempo[1][1]) / ex.length * N);
     line.push(`inside bench ${bi} (deepest ${(Math.max(...S.map(s => s.benchDepth)) * 1000).toFixed(1)} mm)`, `front-foot weight top ${(fw[0] * 100).toFixed(0)}%, bottom ${(fw[bt] * 100).toFixed(0)}%`, `rear knee lowest ${cm(Math.min(...S.map(s => s.rearKnee)))} above floor`,
       `front sole ${(Math.min(...S.map(s => s.frontSole)) * 1000).toFixed(1)} to ${(Math.max(...S.map(s => s.frontSole)) * 1000).toFixed(1)} mm off the floor`, `rear instep ${(Math.min(...S.map(s => s.rearGap)) * 1000).toFixed(1)} to ${(Math.max(...S.map(s => s.rearGap)) * 1000).toFixed(1)} mm above the pad`); }
