@@ -69,4 +69,9 @@ export const EXERCISES = [
   { id: 'decline-bench-press', name: 'Decline bench press', style: 'Barbell, 15° decline', load: () => import('./decline-bench-press/exercise.js') },
   { id: 'smith-incline-press', name: 'Smith machine incline press', style: '30° bench', load: () => import('./smith-incline-press/exercise.js') },
   { id: 'triceps-kickback', name: 'Triceps kickback', style: 'One arm, knee on the bench', load: () => import('./triceps-kickback/exercise.js') },
+  { id: 'cable-crunch', name: 'Cable crunch', style: 'Rope, kneeling', load: () => import('./cable-crunch/exercise.js') },
+  { id: 'hanging-leg-raise', name: 'Hanging leg raise', style: 'Knees slightly bent', load: () => import('./hanging-leg-raise/exercise.js') },
+  { id: 'crunch', name: 'Crunch', style: 'On the floor, arms crossed', load: () => import('./crunch/exercise.js') },
+  { id: 'straight-arm-pulldown', name: 'Straight-arm pulldown', style: 'Long bar', load: () => import('./straight-arm-pulldown/exercise.js') },
+  { id: 'cable-glute-kickback', name: 'Cable glute kickback', style: 'Ankle strap, right leg', load: () => import('./cable-glute-kickback/exercise.js') },
 ];

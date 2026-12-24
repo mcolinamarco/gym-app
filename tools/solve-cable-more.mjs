@@ -1,4 +1,4 @@
-// Makes table.js for the cable lateral raise, cable curl, overhead cable extension and chin-up. Usage: node tools/solve-cable-more.mjs [exercise id]
+// Makes table.js for the cable lateral raise, cable curl, overhead cable extension, chin-up and straight-arm pulldown. Usage: node tools/solve-cable-more.mjs [exercise id]
 // Same method and the same meaning of every number as tools/solve-cable.mjs (read the notes there); kept apart so that
 // file's exercises stay exactly as they are. New here: `skew` (one hand ahead of the other), `tilt` (EZ bar).
 import fs from 'fs';
@@ -33,6 +33,8 @@ export const SET = {
     hipShare: 0.8, look: [8, 8, 7, 6, 6], free: true, blur: 7, blade: [0, 0], axis: [[.1, .95, -.1], [.1, .85, .4], [.1, .6, .75], [.12, .3, .95], [.15, .15, .97]], hand: [[0.2, -0.15], [0.37, -0.14], [0.5, -0.05], [0.61, 0], [0.69, 0]], tight: 0.06, bend: 20, feet: { x: 0.13, z: 0, out: 10 }, knee: 0.17, pulley: [[0, 0.3, -0.75]], tension: 0.07, over: -0.03, strand: 0.36, sideW: 20 },
   'chin-up': { name: 'CHINUP', grip: 'db32', m: { lean: [8, 13, 18, 23, 26], elev: [157, 128, 92, 54, 18], plane: [72, 74, 76, 64, 40], flex: [18, 45, 80, 114, 136], x: 0.22 },
     hipShare: 0.8, look: [-14, -12, -10, -12, -14], wrist: [-50, 30], turn: [-80, 78], blade: [0, 0], axis: [[-.94, 0, .342], [-.94, 0, .342]], hand: [[0.58, 0.06], [0.5, 0.15], [0.37, 0.24], [0.24, 0.26], [0.04, 0.27]], tight: 0.03, hang: 2.35, legs: { hip: 17, knee: 86, together: 2.5 }, fixed: true, tension: 0 },
+  'straight-arm-pulldown': { name: 'STRAIGHTARM', grip: 'bar28', m: { lean: [-19, -17, -12, -7, -9], elev: [152, 120, 88, 52, 16], plane: [62, 70, 68, 60, 38], flex: [17, 28, 38, 36, 33], x: 0.29 },
+    blur: 10, hipShare: 0.8, look: [-2, 0, 2, 3, 4], blade: [0, 0], axis: [[1, 0, 0], [1, 0, 0]], hand: [[0.43, 0.42], [0.145, 0.55], [-0.1, 0.55], [-0.41, 0.39], [-0.55, 0.17]], bend: 30, feet: { x: 0.14, z: 0, out: 12 }, knee: 0.17, pulley: 'front', ahead: 0.45, height: 2.3, tension: 0.15, over: -0.01 },
 };
 
 // solveArm from press-solver.mjs with one more option, `turn`: how far the forearm may turn, degrees [palm up, palm down]. An
