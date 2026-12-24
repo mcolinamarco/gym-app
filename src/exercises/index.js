@@ -24,4 +24,9 @@ export const EXERCISES = [
   { id: 'triceps-pushdown-rope', name: 'Triceps pushdown', style: 'Rope', load: () => import('./triceps-pushdown-rope/exercise.js') },
   { id: 'cable-chest-fly', name: 'Standing cable chest fly', style: 'Split stance', load: () => import('./cable-chest-fly/exercise.js') },
   { id: 'face-pull', name: 'Face pull', style: 'Rope, low pulley', load: () => import('./face-pull/exercise.js') },
+  { id: 'dumbbell-lateral-raise', name: 'Dumbbell lateral raise', style: 'Standing', load: () => import('./dumbbell-lateral-raise/exercise.js') },
+  { id: 'dumbbell-curl', name: 'Dumbbell curl', style: 'Alternating arms', load: () => import('./dumbbell-curl/exercise.js') },
+  { id: 'hammer-curl', name: 'Hammer curl', style: 'Both arms together', load: () => import('./hammer-curl/exercise.js') },
+  { id: 'dumbbell-row', name: 'Dumbbell row', style: 'One arm, knee on the bench', load: () => import('./dumbbell-row/exercise.js') },
+  { id: 'dumbbell-shoulder-press', name: 'Dumbbell shoulder press', style: 'Seated', load: () => import('./dumbbell-shoulder-press/exercise.js') },
 ];
