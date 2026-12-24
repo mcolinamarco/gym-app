@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { curve as curve0, rig } from './solve.mjs';
 import { GRIPS } from '../../src/core/grip-data.js';
+import { shoulderLift } from '../../src/core/shoulder-lift.js';
+import { SLOPE, GRIP_X } from '../../src/exercises/preacher-curl/bench.js';
 const V = THREE.Vector3;
 // upper arm, and elbow to the middle of a bar held in a given grip with the wrist straight, both read from the body
 const at = n => rig.H[rig.bi[n + 'L']], UPPER = at('upperarm').distanceTo(at('forearm'));
@@ -30,7 +32,31 @@ const elbowAt = (ua, out, w = .02) => p => ({ elbow: [out(p), -Math.cos(ua(p) * 
 const CURL_WRIST = smooth([[0, -8], [.5, -15], [1, -15]]);
 const CURL = smooth([[0, 3.6], [.35, 7], [.62, 14], [.85, 37], [1, 50]]), CURL_BEND = smooth([[0, 15], [.3, 68], [.6, 118], [.85, 131], [1, 127]]), CURL_OUT = () => .23;
 const ROW = smooth([[0, -8], [.3, -20], [.6, -47], [1, -73]]), ROW_FORE = smooth([[0, 2], [.3, 9], [.6, 20], [1, 26.3]]), ROW_OUT = smooth([[0, .16], [.35, .27], [1, .35]]);
+// EZ-bar curl: the forearm angle f (forward of straight down) also turns the bar, so its angled grips stay square to the forearms
+const EZ = smooth([[0, 9], [.5, 12], [1, 20]]), EZ_BEND = smooth([[0, 30], [1, 128]]), EZ_F = p => EZ(p) + EZ_BEND(p), EZ_OUT = smooth([[0, .28], [.4, .23], [.7, .17], [1, .15]]);
+// shrug: shoulder to bar with the elbow bent by so many degrees
+const SHRUG_BEND = smooth([[0, 8], [1, 18]]), bent = f => p => { const L = toBar('bar28') - .004; return Math.sqrt(UPPER ** 2 + L ** 2 + 2 * UPPER * L * Math.cos(f(p) * D2R)); };
+// upright row: the upper arm rises out to the side (degrees from hanging) and a little forward of it; the bar hangs below the hands, close to the body
+const UP = smooth([[0, 14], [.5, 51], [1, 90]]), UP_FWD = smooth([[0, 35], [.5, 26], [1, 22]]);
+const UP_SIDE = smooth([[0, 2], [.25, 14], [.5, 25], [.75, 28], [1, 28.5]]);
+const UP_FORE = smooth([[0, 14], [.5, -18], [1, -50]]);
+const upDir = p => { const u = UP(p) * D2R, f = UP_FWD(p) * D2R; return new V(Math.sin(u) * Math.cos(f), -Math.cos(u), Math.sin(u) * Math.sin(f)); };
+const PULLED = (p, { chest, cfg }) => { const d = upDir(p), E = shoulder(chest, d.clone().applyQuaternion(chest.q.clone().invert())).addScaledVector(d, UPPER), z = cfg.mid + cfg.barZ(p), L = toBar('bar28') - .006; return new V(0, E.y - Math.sqrt(Math.max(0, L * L - (E.x - cfg.gripX) ** 2 - (E.z - z) ** 2)), z); };
 export const LIFTS = {
+  // Arm path: Scott Herman "Close-Grip EZ-Bar Curl" side view 0:34-0:42, marked by hand; grip and tempo: his "Inside-Grip Bicep Curl
+  // With E-Z Bar" 1:00-1:08; feet: Horton Barbell. The upper arm moves less than in the video (10 to about 33 there): see exercise.js.
+  'ez-bar-curl': { stance: 0.30, toeOut: 14, load: 0.25, gripX: GRIP_X, prepareRig: rig => rig.smooth.from(45, 80),
+    pose: track({ lean: [[0, -2], [1, -2]], knee: [[0, 5], [1, 5]] }), over: () => -0.01, turn: p => Math.PI / 2 - EZ_F(p) * D2R,
+    axis: (p, k) => { const f = EZ_F(p) * D2R; return new V(-k * Math.cos(SLOPE), 0, 0).addScaledVector(new V(0, Math.sin(f), Math.cos(f)), -Math.sin(SLOPE)); },
+    bar: byArms(EZ, EZ_F, EZ_OUT), arms: p => ({ bend: [3, 146], flex: [-25, 35], wrist: 0, flexW: 6, side: [-10, 26], fore: -65, foreW: 30, foreLim: [-81.5, 75], foreLimW: .25, axisTol: .2, twist: 6, ...elbowAt(EZ, EZ_OUT, .004)(p) }) },
+  // Front view, grip, speed and height: Renaissance Periodization "Barbell Shrug" 0:00-0:04; side view: PTLDN "How to do a Barbell Shrug" 0:05-0:14.
+  'barbell-shrug': { stance: 0.27, toeOut: 10, load: 0.6, gripX: 0.25, prepareRig: shoulderLift,
+    pose: track({ lean: [[0, 4], [1, 4]], knee: [[0, 8], [1, 8]], neck: [[0, -3], [1, -3]], head: [[0, -1], [1, -1]], shoulders: [[0, 0], [1, 21]] }), over: () => 0,
+    barZ: smooth([[0, .0645], [1, .061]]), bar: hang(bent(SHRUG_BEND), 0.25), arms: { wrist: 0, bend: [2, 40], flexW: 6, fore: 45, foreW: 15 } },
+  // Movement and tempo: Scott Herman "Barbell Upright Row" 0:54-1:00, stopped with the upper arms level; that height: The Barbell Physio (front view).
+  'upright-row': { stance: 0.30, toeOut: 10, load: 0.25, gripX: 0.3, prepareRig: shoulderLift,
+    pose: track({ lean: [[0, 2], [1, -3]], knee: [[0, 6], [1, 6]], shoulders: [[0, 0], [.4, 2], [1, 9]] }, smooth), over: () => 0,
+    barZ: smooth([[0, .088], [.4, .095], [.7, .118], [1, .15]]), bar: PULLED, arms: p => ({ wrist: 0, flexW: 14, flex: [-35, 45], side: [-18, 30], sideW: .2, sideAt: UP_SIDE(p), sideK: 2, axisTol: .3, bend: [3, 146], fore: UP_FORE(p), foreW: 8, elbow: upDir(p).toArray(), elbowW: .015 }) },
   // Side view: Alan Thrall "How To Squat - Any Style" 6:37-6:43, high-bar half (MediaPipe, two reps); front view 11:28-11:43.
   // knee = bend; lean = trunk from vertical, less the 3 deg by which the shoulder sits ahead of the hip when upright
   squat: { stance: 0.34, toeOut: 27, load: 0.6, gripX: 0.37,

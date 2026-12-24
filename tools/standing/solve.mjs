@@ -86,7 +86,7 @@ const footV = [...Array(rig.d.nv).keys()].filter(i => /^(foot|toes)L$/.test(rig.
 
 // one pose: g = { lean, knee, hipsTilt?, spine?, chest?, neck?, head? } (degrees), swing = where the hips are (radians the hip-ankle line leans back)
 export function body(g, swing, F, cfg, prev, arms = {}) {
-  const pose = { hips: { x: (g.lean - (g.bend ?? 0)) * R }, spine: { x: (g.bend ?? 0) * R / 2 }, chest: { x: (g.bend ?? 0) * R / 2 }, neck: { x: (g.neck ?? 0) * R }, head: { x: (g.head ?? 0) * R }, ...arms };
+  const pose = { hips: { x: (g.lean - (g.bend ?? 0)) * R }, spine: { x: (g.bend ?? 0) * R / 2 }, chest: { x: (g.bend ?? 0) * R / 2 }, neck: { x: (g.neck ?? 0) * R }, head: { x: (g.head ?? 0) * R }, ...(g.shoulders ? { shoulders: { x: g.shoulders * R } } : {}), ...arms };
   const qh = new Q().setFromAxisAngle(X, pose.hips.x), hipOff = s => H('thigh' + s).clone().sub(H('hips')).applyQuaternion(qh);
   const K = g.knee * R, L = Math.sqrt(L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(K)), dx = Math.abs(F.L.at.x) - Math.abs(hipOff('L').x), Lf = Math.sqrt(L * L - dx * dx);
   const hy = F.L.at.y + Lf * Math.cos(swing), hz = F.L.at.z - Lf * Math.sin(swing), root = new V(0, hy, hz).sub(new V(0, hipOff('L').y, hipOff('L').z)); // where the pelvis bone sits
@@ -106,7 +106,7 @@ export const com = (P, bar, load) => { const c = centreOfMass(P, W); return bar 
 
 // solve the whole table
 export function build(cfg) {
-  useGrip(cfg.grip ?? 'bar28');
+  useGrip(cfg.grip ?? 'bar28'); cfg.prepareRig?.(rig);
   const F = feet(cfg), K = cfg.frames ?? 41, frames = [], log = [], prevArm = {}; let prev = null, swing = 0.02;
   { place({}, H('hips').clone()); const b = body({ lean: 0, knee: 5 }, 0, F, cfg); const P = skinPoints(); let lo = 9; for (const i of footV) lo = Math.min(lo, P[i * 3 + 1]); for (const s of ['L', 'R']) F[s].at.y -= lo - 0.0002; // sole on the floor
     body({ lean: 0, knee: 5 }, 0, F, cfg); const P2 = skinPoints(); let a = 9, z = -9; for (const i of footV) if (P2[i * 3 + 1] < 0.01) { a = Math.min(a, P2[i * 3 + 2]); z = Math.max(z, P2[i * 3 + 2]); } cfg.heel = a; cfg.toe = z; cfg.mid = (a + z) / 2; }
@@ -115,13 +115,13 @@ export function build(cfg) {
     const p = k / (K - 1), g = cfg.pose(p, ctx); let arms = prev ? Object.fromEntries(['upperarmL', 'forearmL', 'handL', 'upperarmR', 'forearmR', 'handR'].map(n => [n, prev[n]])) : {}, out, bar, sol = {};
     const pass = sw => { out = body(g, sw, F, cfg, prev, arms); const ch = chestNow(), qc = ch.q; // chest.q maps modelled to world: strip the neutral
       const chest = { q: new Q().setFromRotationMatrix(ch.m), m: ch.m }; bar = cfg.bar(p, { ...ctx, chest, out, rig, g });
-      for (const s of ['L', 'R']) { const kx = s === 'L' ? 1 : -1, h = typeof cfg.arms === 'function' ? cfg.arms(p, ctx) : cfg.arms, T = { c: new V(kx * cfg.gripX, bar.y, bar.z), ax: X.clone().multiplyScalar(kx * (cfg.palmUp ? -1 : 1)) };
+      for (const s of ['L', 'R']) { const kx = s === 'L' ? 1 : -1, h = typeof cfg.arms === 'function' ? cfg.arms(p, ctx) : cfg.arms, T = { c: new V(kx * cfg.gripX, bar.y, bar.z), ax: cfg.axis?.(p, kx) ?? X.clone().multiplyScalar(kx * (cfg.palmUp ? -1 : 1)) };
         sol[s] = solveArm(s, chest, T, sol[s]?.p ?? prevArm[s], h); const a = arm(s, sol[s].p, chest); sol[s].a = a; arms = { ...arms, ['upperarm' + s]: channels('upperarm' + s, a.qu, chest.q, prev?.['upperarm' + s]), ['forearm' + s]: channels('forearm' + s, a.qf, a.qu, prev?.['forearm' + s]), ['hand' + s]: channels('hand' + s, a.qh, a.qf, prev?.['hand' + s]) }; }
       out = body(g, sw, F, cfg, prev, arms); const P = skinPoints(); return com(P, bar, cfg.load).z - (cfg.mid + (cfg.over?.(p) ?? 0)); };
     let a = swing, fa = pass(a), b = a + 0.02, fb = pass(b); for (let i = 0; i < 8 && Math.abs(fb) > 1e-4; i++) { const n = b - fb * (b - a) / (fb - fa || 1e-9); a = b; fa = fb; b = n; fb = pass(b); }
     swing = b; prev = out.pose; for (const s of ['L', 'R']) prevArm[s] = sol[s].p;
     const an = armAngles(rig, 'L', AF.L), miss = Math.max(...['L', 'R'].map(s => sol[s].a.c.clone().sub(new V(sol[s].a.c.x, bar.y, bar.z)).length()));
-    frames.push({ pose: out.pose, root: out.root.toArray(), bar: bar.toArray() }); log.push({ tw: an.wristTwist, p: +p.toFixed(3), lean: g.lean, knee: g.knee, shin: out.info.shin, thigh: out.info.thigh, hipY: out.info.hip.y, barY: bar.y, barZ: bar.z - cfg.mid, elbow: an.elbow, fore: an.forearm, wrist: an.wristFlex, side: an.wristSide, off: an.offHinge, miss: miss * 1000, com: fb * 1000 });
+    frames.push({ pose: out.pose, root: out.root.toArray(), bar: bar.toArray(), ...(cfg.turn ? { turn: [cfg.turn(p)] } : {}) }); log.push({ tw: an.wristTwist, p: +p.toFixed(3), lean: g.lean, knee: g.knee, shin: out.info.shin, thigh: out.info.thigh, hipY: out.info.hip.y, barY: bar.y, barZ: bar.z - cfg.mid, elbow: an.elbow, fore: an.forearm, wrist: an.wristFlex, side: an.wristSide, off: an.offHinge, miss: miss * 1000, com: fb * 1000 });
   }
   return { frames, log, cfg, F };
 }

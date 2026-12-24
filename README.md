@@ -58,6 +58,9 @@ from a bar, or pulled by a cable. It treats each pose as still, so it can't judg
   a pad laid against the body, and a lever, a riding knee pad or free dumbbells for the hands.
 - Anything special to one exercise goes in `src/exercises/<id>/check.mjs` (`export const extra = (rig, inst, P, t) => [[fault, value]]`).
 
+- `tools/fit-bench-curls.mjs` makes the incline and concentration curl tables; `tools/standing/run.mjs <id>` makes the EZ-bar curl,
+  barbell shrug and upright row, like the other standing lifts (settings in `tools/standing/lifts.mjs`).
+
 ## Checks
 
 ```

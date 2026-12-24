@@ -78,4 +78,9 @@ export const EXERCISES = [
   { id: 'crunch', name: 'Crunch', style: 'On the floor, arms crossed', load: () => import('./crunch/exercise.js') },
   { id: 'straight-arm-pulldown', name: 'Straight-arm pulldown', style: 'Long bar', load: () => import('./straight-arm-pulldown/exercise.js') },
   { id: 'cable-glute-kickback', name: 'Cable glute kickback', style: 'Ankle strap, right leg', load: () => import('./cable-glute-kickback/exercise.js') },
+  { id: 'incline-dumbbell-curl', name: 'Incline dumbbell curl', style: 'Both arms, 45° bench', load: () => import('./incline-dumbbell-curl/exercise.js') },
+  { id: 'concentration-curl', name: 'Concentration curl', style: 'Seated, right arm', load: () => import('./concentration-curl/exercise.js') },
+  { id: 'ez-bar-curl', name: 'EZ-bar curl', style: 'Standing', load: () => import('./ez-bar-curl/exercise.js') },
+  { id: 'barbell-shrug', name: 'Barbell shrug', style: 'Standing', load: () => import('./barbell-shrug/exercise.js') },
+  { id: 'upright-row', name: 'Upright row', style: 'Barbell, elbows to shoulder height', load: () => import('./upright-row/exercise.js') },
 ];
