@@ -53,10 +53,10 @@ export function arm(s, p, chest) {
 const soft = (v, lo, hi, w) => (v < lo ? v - lo : v > hi ? v - hi : 0) / w;
 // T: { c bar point (x is the grip spacing), ax, E? wanted elbow point; free: axes the bar may give in }
 function residuals(s, p, chest, T, prev, h) {
-  const a = arm(s, p, chest), r = [(a.c.x - T.c.x) / 0.0005, (a.c.y - T.c.y) / 0.0003, (a.c.z - T.c.z) / 0.0003], x = new V().crossVectors(a.ax, T.ax); r.push(x.x / 0.1 / R, x.y / 0.1 / R, x.z / 0.1 / R, a.ax.dot(T.ax) < 0 ? 1000 : 0);
+  const a = arm(s, p, chest), r = [(a.c.x - T.c.x) / 0.0005, (a.c.y - T.c.y) / 0.0003, (a.c.z - T.c.z) / 0.0003], x = new V().crossVectors(a.ax, T.ax); const at = h.axisTol ?? 0.1; r.push(x.x / at / R, x.y / at / R, x.z / at / R, a.ax.dot(T.ax) < 0 ? 1000 : 0);
   const D = p.map(v => v / R), fl = h.flex ?? [-35, 35];
-  r.push((D[5] - (h.wrist ?? 0)) / (h.flexW ?? 12), (D[6] - 3) / 8, soft(D[5], ...fl, 1), soft(D[6], -10, 22, 1), (D[4] - (h.fore ?? 0)) / (h.foreW ?? 60), soft(D[4], -75, 75, 1.5), soft(D[3], h.bend?.[0] ?? 4, h.bend?.[1] ?? 145, 0.5), (D[2] - (h.turn ?? 0)) / 45);
-  if (h.elbow) { const k = s === 'L' ? 1 : -1, e = a.E.clone().sub(a.S).normalize(), g = h.elbow; r.push((e.x - k * g[0]) / (h.elbowW ?? 0.05), (e.y - g[1]) / (h.elbowW ?? 0.05) , (e.z - g[2]) / (h.elbowW ?? 0.05)); }
+  r.push((D[5] - (h.wrist ?? 0)) / (h.flexW ?? 12), (D[6] - 3) / 8, soft(D[5], ...fl, 1), soft(D[6], ...(h.side ?? [-10, 22]), h.sideW ?? 1), (D[4] - (h.fore ?? 0)) / (h.foreW ?? 60), soft(D[4], -75, 75, 1.5), soft(D[3], h.bend?.[0] ?? 4, h.bend?.[1] ?? 145, 0.5), (D[2] - (h.turn ?? 0)) / 45);
+  if (h.elbow) { const k = s === 'L' ? 1 : -1, e = a.E.clone().sub(a.S).normalize(), g = h.elbowFrame === 'chest' ? new V(k * h.elbow[0], h.elbow[1], h.elbow[2]).applyQuaternion(chest.q).toArray().map((v, i) => i ? v : k * v) : h.elbow; r.push((e.x - k * g[0]) / (h.elbowW ?? 0.05), (e.y - g[1]) / (h.elbowW ?? 0.05) , (e.z - g[2]) / (h.elbowW ?? 0.05)); }
   if (prev) for (let i = 0; i < 7; i++) r.push((p[i] - prev[i]) / R / (h.calm ?? 25));
   return r;
 }
@@ -70,7 +70,7 @@ export function lsq(f, p0) {
   return { p, c };
 }
 const STARTS = [[-0.1, 0, 0, 0.3, 0, 0, 0], [0.5, 0.4, -0.7, 1.6, -0.5, 0, 0], [0.5, 0.4, 0.7, 1.6, 0.5, 0, 0], [0, 0, 0.6, 0.3, 1, 0, 0], [0, 0, -0.6, 1.5, 1, 0, 0], [-0.8, 0.2, 0, 1, 0.5, 0, 0], [0.4, 0.5, 1.2, 2.2, 0.8, -0.3, 0], [0.4, 0.5, -1.2, 2.2, 0.8, -0.3, 0], [-0.5, 0.2, 0.5, 2.4, 0.9, -0.3, 0], [-0.5, 0.2, -0.5, 2.4, 0.9, 0, 0], [-0.3, 0.1, 0.3, 2.2, -1, 0, 0], [0, 0.1, 0.9, 0.3, -1.1, 0, 0], [0, 0.1, -0.9, 0.3, -1.1, 0, 0], [-2.6, 0.3, 0, 0.4, 0.6, 0, 0], [-2.6, 0.3, 1, 0.4, 0.6, 0, 0], [-2.6, 0.3, -1, 0.4, 0.6, 0, 0]];
-export const solveArm = (s, chest, T, prev, h) => (prev ? [prev] : STARTS).map(p => lsq(q => residuals(s, q, chest, T, prev, h), p)).sort((a, b) => a.c - b.c)[0];
+export const solveArm = (s, chest, T, prev, h) => (prev ? [prev] : h.starts ?? STARTS).map(p => lsq(q => residuals(s, q, chest, T, prev, h), p)).sort((a, b) => a.c - b.c)[0];
 
 // feet: standing width (ankle to ankle), toes turned out; sole on the floor
 export function feet(cfg) {

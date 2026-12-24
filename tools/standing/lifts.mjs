@@ -9,10 +9,13 @@ const onChest = at => (p, { chest }) => new V(...at).applyMatrix4(chest.m).setX(
 const shoulder = (chest, dir = new V(0.1, -1, 0)) => rig.shoulderAt('L', dir.clone().normalize()).applyMatrix4(chest.m);
 // a bar hanging from arms of a given shoulder-to-bar length, at depth z (from mid-foot)
 const hang = (reach, z, gripX) => (p, { chest, cfg }) => { const S = shoulder(chest), zb = cfg.mid + z(p), r = typeof reach === 'function' ? reach(p) : reach; return new V(0, S.y - Math.sqrt(Math.max(0, r * r - (S.x - gripX) ** 2 - (S.z - zb) ** 2)), zb); };
+const BACK = process.env.BACK ? JSON.parse(process.env.BACK) : [0, 1.541, -0.0672];
 export const LIFTS = {
-  squat: { stance: 0.36, toeOut: 25, load: 0.6, gripX: 0.40,
-    pose: track({ lean: [[0, 3], [.5, 33], [1, 42]], knee: [[0, 5], [.5, 68], [1, 122]], neck: [[0, 0], [1, -12]], head: [[0, 0], [1, -8]] }),
-    bar: onChest([0, 1.555, -0.10]), arms: { wrist: -10, flexW: 20, flex: [-45, 35], bend: [10, 140] } },
+  // Side view: Alan Thrall "How To Squat - Any Style" 6:37-6:43, high-bar half (MediaPipe, two reps); front view 11:28-11:43.
+  // knee = bend; lean = trunk from vertical, less the 3 deg by which the shoulder sits ahead of the hip when upright
+  squat: { stance: 0.34, toeOut: 27, load: 0.6, gripX: 0.35,
+    pose: track({ lean: [[0, 0], [.17, 2.5], [.37, 8], [.55, 17], [.71, 24.5], [.8, 28], [.9, 31], [1, 32.5]], knee: [[0, 5], [1, 131]], neck: [[0, 0], [1, -10]], head: [[0, 0], [1, -9]] }),
+    over: p => -0.02 * Math.min(1, 2 * p), bar: onChest(BACK), arms: { wrist: 0, flexW: 12, bend: [10, 150], side: [-19, 30], sideW: .3, axisTol: 1, elbow: [.24, -.96, -.1], elbowFrame: 'chest', elbowW: .15, starts: [[-.1, 0, -2.2, 2.4, -.6, .3, -.3]] } },
   deadlift: { stance: 0.30, toeOut: 12, load: 0.8, gripX: 0.27,
     pose: track({ lean: [[0, -2], [.5, 48], [1, 62]], knee: [[0, 5], [.5, 22], [1, 62]], neck: [[0, 0], [1, -15]], head: [[0, 0], [1, -8]] }),
     bar: hang(0.625, p => 0.03 - 0.03 * p, 0.27), arms: { bend: [2, 9], flexW: 8, fore: 30, foreW: 12 } },
