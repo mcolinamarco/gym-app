@@ -37,7 +37,7 @@ for (const [id, C] of Object.entries(SET)) {
     place(base); const gap = low(rig.skinned(), ids.but.filter(i => Math.abs(rig.d.pos[i * 3]) < 0.13)) - REST * 0.5 - bench.seatTop; root[1] -= gap; bench.hinge[1] -= gap; place(base); let u = 0;
     for (let j = 0; j < 4; j++) { place(base); for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; S.leg(s, base, new V(m * C.footX, S.H('footL').y - foot0 + u, hip.z + C.foot), new V(m * C.footX * 1.4, 0.9, hip.z + 1), new Q().setFromAxisAngle(new V(0, 1, 0), m * C.toes * R)); } place(base); u += 0.0005 - low(rig.skinned(), ids.foot); } }
   place(base);
-  const chest = S.chestOf(), la = S.H('forearmL').distanceTo(S.H('upperarmL')), lf = S.H('handL').distanceTo(S.H('forearmL')) + 0.075;
+  const chest = S.chestOf(), la = S.H('forearmL').distanceTo(S.H('upperarmL')), lf = S.H('handL').distanceTo(S.H('forearmL')) + S.mark.L.c.dot(S.H('f31L').clone().sub(S.H('handL')).normalize()) - 0.016; // elbow to handle, the wrist bent back a little
   // wanted arm: directions of upper arm and forearm, blended from the bottom to the top of the rep (left side)
   const down = new V(0, -1, 0).applyQuaternion(chest.q); down.y = 0; down.normalize(); // toward the feet, level
   const uB = down.clone().multiplyScalar(Math.cos(C.away * R)).add(new V(Math.sin(C.away * R), 0, 0)).multiplyScalar(Math.cos(C.below * R)).add(new V(0, -Math.sin(C.below * R), 0)), fB = new V(0, 1, 0);
