@@ -12,7 +12,7 @@ const skin = () => { rig.apply({}, 0.55, { L: floorHand(rig, s, G) }); const b =
 let at = skin(), tip = 0, roll = 0, n; const normal = () => { n = pn.clone().applyAxisAngle(across, tip * R).applyAxisAngle(fwd, roll * R); };
 const depth = l => l.reduce((m, i) => Math.max(m, at(i).dot(n)), -9), palm = by.handL.map(i => [i, at(i)]), P = at => palm.map(([i, p]) => p);
 const zone = (a, b, c, d) => palm.filter(([i, p]) => { const u = p.dot(fwd), v = p.dot(across); return u >= a && u < b && v >= c && v < d; }).map(x => x[0]);
-const w = palm.map(([, p]) => p.dot(across)), lo = Math.min(...w), hi = Math.max(...w), mid = (lo + hi) / 2, heel = zone(0, 0.05, -9, 9), front = [zone(0.075, 0.13, -9, mid), zone(0.075, 0.13, mid, 9)];
+const w = palm.map(([, p]) => p.dot(across)), lo = Math.min(...w), hi = Math.max(...w), mid = (lo + hi) / 2, PL = rig.H[rig.bi.f31L].distanceTo(rig.H[rig.bi.handL]), heel = zone(0, 0.42 * PL, -9, 9), front = [zone(0.64 * PL, 1.1 * PL, -9, mid), zone(0.64 * PL, 1.1 * PL, mid, 9)];
 const solve = (f, a, b) => { let fa = f(a); for (let k = 0; k < 30; k++) { const m = (a + b) / 2, v = f(m); if (Math.sign(v) === Math.sign(fa)) a = m; else b = m; } return (a + b) / 2; };
 for (let k = 0; k < 6; k++) { tip = solve(t => { tip = t; normal(); return depth(heel) - Math.max(...front.map(depth)); }, -25, 25); normal(); roll = solve(t => { roll = t; normal(); return depth(front[0]) - depth(front[1]); }, -15, 15); normal(); }
 roll = 0; normal(); // a little more weight on the thumb side (judgement): lets the elbow stand over or just outside the hand

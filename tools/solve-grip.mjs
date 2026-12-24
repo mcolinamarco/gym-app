@@ -55,16 +55,18 @@ function nelder(f, x0, step, iters) { const n = x0.length; let S = [x0.slice()];
     const at = k => c.map((x, j) => x + k * (x - S[n][j])), r = at(1), fr = f(r); if (fr < F[0]) { const e = at(2), fe = f(e); if (fe < fr) { S[n] = e; F[n] = fe; } else { S[n] = r; F[n] = fr; } } else if (fr < F[n - 1]) { S[n] = r; F[n] = fr; } else { const k = at(-.5), fk = f(k); if (fk < F[n]) { S[n] = k; F[n] = fk; } else for (let i = 1; i <= n; i++) { S[i] = S[i].map((x, j) => S[0][j] + .5 * (x - S[0][j])); F[i] = f(S[i]); } } }
   const b = F.indexOf(Math.min(...F)); return { x: S[b], f: F[b] }; }
 
-function solve(r, clear = 0.0008) {
+// how: where the handle may lie. cu = ahead of the knuckle line (m), tilt = little-finger side toward the wrist, vtilt = little-finger
+// side out of the palm, lift = how far off the palm it may hang
+function solve(r, { cu: [c0, c1] = [-0.01, 0.036], tilts = [0, -0.12, -0.24], vtilt = 0, lift: liftMax = 0.024 } = {}, clear = 0.0008) {
   let best = null;
-  for (let cu = -0.01; cu <= 0.0361; cu += 0.003) for (const tilt of [0, -0.12, -0.24]) {   // handle centre ahead of the knuckle line (base of the fingers), little-finger side toward the wrist
-    const ax = a.clone().addScaledVector(u, tilt).normalize();
+  for (let cu = c0; cu <= c1 + 1e-4; cu += 0.003) for (const tilt of tilts) {   // handle centre ahead of the knuckle line (base of the fingers), little-finger side toward the wrist
+    const ax = a.clone().addScaledVector(u, tilt).addScaledVector(v, vtilt).normalize();
     squareTo(ax);
     // rest it on the open palm / finger bases
     for (let f = 1; f <= 5; f++) chain(f, f === 1 ? [new Q(), new Q(), new Q()] : fq(f, [35, 20, 20]));
     skin(pts); const base = H('f31').clone().addScaledVector(u, cu); let cv = -1; const n2 = new V().crossVectors(ax, v).normalize(), v2 = new V().crossVectors(n2, ax); if (v2.dot(v) < 0) v2.negate();
     for (const p of by.hand) { tv.copy(p.o).sub(base); const x = tv.dot(n2); if (Math.abs(x) < r) cv = Math.max(cv, tv.dot(v2) + Math.sqrt(r * r - x * x)); }
-    const cv0 = cv; for (let lift = 0; lift <= 0.0241; lift += 0.003) {   // in a hanging grip the handle sits in the curled fingers, up to a little off the palm
+    const cv0 = cv; for (let lift = 0; lift <= liftMax + 1e-4; lift += 0.003) {   // in a hanging grip the handle sits in the curled fingers, up to a little off the palm
     const c = base.clone().addScaledVector(v2, cv0 + clear + lift);
     const dist = q => { tv.copy(q).sub(c); const t = tv.dot(ax); return Math.sqrt(Math.max(0, tv.lengthSq() - t * t)) - r; };
     const ang = {}, gaps = {}; let score = 0.4 * (lift * 1000) ** 2;
@@ -110,13 +112,23 @@ function solve(r, clear = 0.0008) {
   const q = {}; qOf(R.x).forEach((x, j) => q[`f1${j + 1}`] = x); for (let f = 2; f <= 5; f++) fq(f, best.ang[f]).forEach((x, j) => q[`f${f}${j + 1}`] = x);
   return { best, thumb: R, info, q };
 }
-const only = process.argv[2], SIZES = { bar28: .014, handle29: .0145, db32: .016 }, out = {};
-for (const [name, r] of Object.entries(SIZES)) { if (only && only !== name) continue; const S = solve(r), B = S.best, rd = (x, k = 5) => +x.toFixed(k);
-  const c = B.c.clone().sub(H('hand')).toArray().map(x => rd(x)), ax = B.ax.toArray().map(x => rd(x));
-  const L = Object.fromEntries(Object.entries(S.q).map(([n, q]) => [n, q.toArray().map(x => rd(x, 6))])), Rr = Object.fromEntries(Object.entries(L).map(([n, q]) => [n, [q[0], -q[1], -q[2], q[3]]]));
-  out[name] = { r, bar: { c, ax }, fingers: B.ang && Object.fromEntries(Object.entries(B.ang).map(([f, x]) => [f, x.map(t => Math.round(t))])), thumb: S.thumb.x.map(t => Math.round(t)), q: { L, R: Rr } };
-  console.log(name, 'score', B.score.toFixed(1), 'cu', B.cu, 'tilt', B.tilt, 'lift', B.lift.toFixed(3), 'gaps', JSON.stringify(B.gaps), JSON.stringify(out[name].fingers), 'thumb', JSON.stringify(out[name].thumb), S.thumb.f.toFixed(1), JSON.stringify(S.info)); }
-if (!only) writeFileSync(new URL('../src/core/grip-data.js', import.meta.url), `// Written by tools/solve-grip.mjs. fingers: knuckle/middle/end bend in degrees; thumb: base bend, base spread, base turn,
+// pulling grips hang in the fingers; pressing grips lie across the palm, 27 mm behind the knuckles and over the forearm, so the palm
+// carries the weight (ANSUR II puts the middle of a held dowel 13.6 cm from the fingertip, which is there); the palm-up curl holds the bar 13 degrees askew, which spares the forearm that much turn (judgement)
+const PALM = { cu: [-0.027, -0.027], tilts: [0], lift: 0 };
+const FILES = {
+  '../src/core/grip-data.js': { bar28: [.014], handle29: [.0145], db32: [.016] },
+  '../src/core/press-grip.js': { bar28press: [.014, PALM], db32press: [.016, PALM] },
+  '../src/exercises/barbell-curl/grip.js': { bar28curl: [.014, { tilts: [0], vtilt: .24 }] },
+};
+const HEAD = `// Written by tools/solve-grip.mjs. fingers: knuckle/middle/end bend in degrees; thumb: base bend, base spread, base turn,
 // knuckle, end joint. bar: handle centre and axis in the left hand bone's space (metres; mirror x for the right hand).
-export const GRIPS = ${JSON.stringify(out)};\n`);
-else if (process.env.DUMP) writeFileSync(process.env.DUMP, `export const GRIPS = ${JSON.stringify(out)};\n`);
+`;
+const only = process.argv[2], rd = (x, k = 5) => +x.toFixed(k);
+for (const [file, sizes] of Object.entries(FILES)) { const out = {};
+  for (const [name, [r, how]] of Object.entries(sizes)) { if (only && only !== name) continue; const S = solve(r, how), B = S.best;
+    const c = B.c.clone().sub(H('hand')).toArray().map(x => rd(x)), ax = B.ax.toArray().map(x => rd(x));
+    const L = Object.fromEntries(Object.entries(S.q).map(([n, q]) => [n, q.toArray().map(x => rd(x, 6))])), Rr = Object.fromEntries(Object.entries(L).map(([n, q]) => [n, [q[0], -q[1], -q[2], q[3]]]));
+    out[name] = { r, bar: { c, ax }, fingers: Object.fromEntries(Object.entries(B.ang).map(([f, x]) => [f, x.map(t => Math.round(t))])), thumb: S.thumb.x.map(t => Math.round(t)), q: { L, R: Rr } };
+    console.log(name, 'score', B.score.toFixed(1), 'cu', B.cu.toFixed(3), 'tilt', B.tilt, 'lift', B.lift.toFixed(3), 'gaps', JSON.stringify(B.gaps), JSON.stringify(out[name].fingers), 'thumb', JSON.stringify(out[name].thumb), S.thumb.f.toFixed(1), JSON.stringify(S.info)); }
+  if (only) continue; const main = file.endsWith('grip-data.js'), up = file.includes('exercises') ? '../../core/' : './';
+  writeFileSync(new URL(file, import.meta.url), HEAD + (main ? `export const GRIPS = ${JSON.stringify(out)};\n` : `// Importing this file adds its grips to the others.\nimport { GRIPS } from '${up}grip-data.js';\nObject.assign(GRIPS, ${JSON.stringify(out)});\n`)); }

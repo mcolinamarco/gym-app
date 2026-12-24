@@ -1,7 +1,11 @@
 // Keyframes of each standing lift. p = 0 is the first pose of the rep, p = 1 the far end of the movement.
 import * as THREE from 'three';
 import { curve as curve0, rig } from './solve.mjs';
+import { GRIPS } from '../../src/core/grip-data.js';
 const V = THREE.Vector3;
+// upper arm, and elbow to the middle of a bar held in a given grip with the wrist straight, both read from the body
+const at = n => rig.H[rig.bi[n + 'L']], UPPER = at('upperarm').distanceTo(at('forearm'));
+const toBar = grip => { const c = new V(...GRIPS[grip].bar.c), u = at('f31').clone().sub(at('hand')).normalize(), x = c.dot(u); return Math.hypot(at('forearm').distanceTo(at('hand')) + x, Math.sqrt(c.lengthSq() - x * x)); };
 const track = (keys, curve = curve0) => { const f = Object.fromEntries(Object.entries(keys).map(([n, k]) => [n, curve(k)])); return p => Object.fromEntries(Object.entries(f).map(([n, g]) => [n, g(p)])); };
 // the same curve averaged over a sliding window, to take the corners off at the keyframes; the two ends keep their values
 const smooth = (keys, w = 0.16) => { const c = curve0(keys), g = p => p < 0 ? 2 * c(0) - c(-p) : p > 1 ? 2 * c(1) - c(2 - p) : c(p); return p => { let a = 0, n = 0; for (let i = -12; i <= 12; i++) { const u = i / 13, k = (1 - u * u) ** 2; a += k * g(p + u * w); n += k; } return a / n; }; };
@@ -15,14 +19,14 @@ const BACK = [0, 1.541, -0.0672];
 const UA = smooth([[0, 38], [.1, 55], [.32, 98], [.7, 150], [1, 180]]), OPEN = smooth([[0, 144], [.1, 134.5], [.32, 103], [.7, 54], [1, 17]]);
 const PRESS = [[-.4, .3, 0, 2.2, 0, -.2, 0], [-.4, .3, .8, 2.2, 0, -.2, 0], [-.4, .3, -.8, 2.2, 0, -.2, 0], [-.6, .2, -2, 2.2, -.6, -.1, 0], [-.6, .2, 2, 2.2, .6, -.1, 0]];
 // the elbow opening sets how far the bar is from the shoulder joint, and so its height
-const PALM = smooth([[0, .372], [.25, .383], [1, .383]]); // elbow to the middle of a bar in the palm; less at the shoulders, where the wrist gives a little
-const PRESSED = (p, { chest, cfg }) => { const f = UA(p) * Math.PI / 180, S = rig.shoulderAt('L', new V(.28, -Math.cos(f), Math.sin(f)).applyQuaternion(chest.q.clone().invert()).normalize()).applyMatrix4(chest.m), z = cfg.mid + cfg.barZ(p), L = PALM(p), D2 = .276 ** 2 + L ** 2 + 2 * .276 * L * Math.cos(OPEN(p) * Math.PI / 180); return new V(0, S.y + Math.sqrt(Math.max(0, D2 - (S.x - cfg.gripX) ** 2 - (S.z - z) ** 2)), z); };
+const PALM = smooth([[0, toBar('bar28press') + .003], [.25, toBar('bar28press') + .008], [1, toBar('bar28press') + .008]]); // elbow to the middle of a bar in the palm; less at the shoulders, where the wrist gives a little
+const PRESSED = (p, { chest, cfg }) => { const f = UA(p) * Math.PI / 180, S = rig.shoulderAt('L', new V(.28, -Math.cos(f), Math.sin(f)).applyQuaternion(chest.q.clone().invert()).normalize()).applyMatrix4(chest.m), z = cfg.mid + cfg.barZ(p), L = PALM(p), D2 = UPPER ** 2 + L ** 2 + 2 * UPPER * L * Math.cos(OPEN(p) * Math.PI / 180); return new V(0, S.y + Math.sqrt(Math.max(0, D2 - (S.x - cfg.gripX) ** 2 - (S.z - z) ** 2)), z); };
 const D2R = Math.PI / 180;
 // REACH: elbow to the middle of a bar held in the fingers. Where the hands put the bar when the upper arm and forearm point at the given angles (seen from the side, forward of straight down)
-const byArms = (ua, fa, out, REACH = 0.386) => (p, { chest, cfg }) => { const u = ua(p) * D2R, f = fa(p) * D2R, d = new V(out(p), -Math.cos(u), Math.sin(u)).normalize(), S = shoulder(chest, d.clone().applyQuaternion(chest.q.clone().invert())), E = S.addScaledVector(d, .276), r = Math.sqrt(REACH ** 2 - (cfg.gripX - E.x) ** 2); return new V(0, E.y - r * Math.cos(f), E.z + r * Math.sin(f)); };
+const byArms = (ua, fa, out, REACH = toBar('bar28') - .006) => (p, { chest, cfg }) => { const u = ua(p) * D2R, f = fa(p) * D2R, d = new V(out(p), -Math.cos(u), Math.sin(u)).normalize(), S = shoulder(chest, d.clone().applyQuaternion(chest.q.clone().invert())), E = S.addScaledVector(d, UPPER), r = Math.sqrt(REACH ** 2 - (cfg.gripX - E.x) ** 2); return new V(0, E.y - r * Math.cos(f), E.z + r * Math.sin(f)); };
 const elbowAt = (ua, out, w = .02) => p => ({ elbow: [out(p), -Math.cos(ua(p) * D2R), Math.sin(ua(p) * D2R)], elbowW: w });
 const CURL_WRIST = smooth([[0, -8], [.5, -15], [1, -15]]);
-const CURL = smooth([[0, 3], [.35, 7], [.62, 14], [.85, 37], [1, 50]]), CURL_BEND = smooth([[0, 15], [.3, 68], [.6, 118], [.85, 131], [1, 127]]), CURL_OUT = () => .23;
+const CURL = smooth([[0, 3.6], [.35, 7], [.62, 14], [.85, 37], [1, 50]]), CURL_BEND = smooth([[0, 15], [.3, 68], [.6, 118], [.85, 131], [1, 127]]), CURL_OUT = () => .23;
 const ROW = smooth([[0, -8], [.3, -20], [.6, -48], [1, -80]]), ROW_FORE = smooth([[0, 2], [.3, 9], [.6, 20], [1, 25]]), ROW_OUT = smooth([[0, .16], [.35, .27], [1, .35]]);
 export const LIFTS = {
   // Side view: Alan Thrall "How To Squat - Any Style" 6:37-6:43, high-bar half (MediaPipe, two reps); front view 11:28-11:43.
@@ -48,5 +52,5 @@ export const LIFTS = {
   // the hands and head from MediaPipe); grip width and stance from its front view 0:29-0:36.
   'barbell-curl': { stance: 0.34, toeOut: 20, load: 0.25, gripX: .27, grip: 'bar28curl', palmUp: true,
     pose: track({ lean: [[0, -3], [1, -3]], knee: [[0, 4], [1, 4]] }), over: () => -0.01,
-    bar: byArms(CURL, p => CURL(p) + CURL_BEND(p), CURL_OUT, .389), arms: p => ({ bend: [3, 146], flex: [-22, 35], wrist: CURL_WRIST(p), flexW: 5, side: [-10, 28], sideW: .5, sideAt: 0, sideK: 40, fore: -76, foreW: 25, foreLim: [-83, 75], foreLimW: .3, twist: 6.5, ...elbowAt(CURL, CURL_OUT, .015)(p) }) },
+    bar: byArms(CURL, p => CURL(p) + CURL_BEND(p), CURL_OUT, toBar('bar28curl') - .003), arms: p => ({ bend: [3, 146], flex: [-22, 35], wrist: CURL_WRIST(p), flexW: 5, side: [-10, 28], sideW: .5, sideAt: 0, sideK: 40, fore: -76, foreW: 25, foreLim: [-83, 75], foreLimW: .3, twist: 6.5, ...elbowAt(CURL, CURL_OUT, .015)(p) }) },
 };
