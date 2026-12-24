@@ -2,7 +2,7 @@
 // exercises that are already approved, right and deliberately wrong.   node --test tools/contact.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
 import { Rig, decode } from '../src/core/rig.js'; import { META, BODY } from '../src/core/body_c.js'; import { EXERCISES } from '../src/exercises/index.js';
-import { balance, bodyMass, centreOfMass, contactCheck, surface, pushOnly } from './contact.mjs';
+import { legFaults } from './legs.mjs'; import { balance, bodyMass, centreOfMass, contactCheck, surface, pushOnly } from './contact.mjs';
 const V = THREE.Vector3, up = new V(0, 1, 0), at = (x, y, z, n = up, from = 'floor', mu = 0.5) => ({ p: new V(x, y, z), n, mu, from });
 const patch = (x0, x1, y, z0, z1, from, mu) => [[x0, z0], [x0, z1], [x1, z0], [x1, z1]].map(([x, z]) => at(x, y, z, up, from, mu));
 const feet = patch(-0.15, 0.15, 0, -0.05, 0.2, 'feet'), bar = [-0.335, -0.265, 0.265, 0.335].map(x => ({ p: new V(x, 2.2, 0), from: 'hand' }));
@@ -30,3 +30,6 @@ test('approved Romanian deadlift is balanced; with the bar 40 cm ahead it is not
   const bad = await pose('romanian-deadlift', (i, fl) => ({ supports: () => [fl], ...barLoad(0.4, 1)(i) })); assert(bad.o.every(x => x.miss > 0.01)); });
 test('approved trap bar deadlift is balanced', async () => { const { o } = await pose('trap-bar-deadlift', (i, fl) => ({ supports: () => [fl], ...barLoad(0, 1)(i) })); for (const x of o) assert.deepEqual(x.faults, []); });
 test('a body sunk 2 cm into the floor and a hand off its handle are reported', async () => { const { o } = await pose('romanian-deadlift', (i, fl) => ({ supports: () => [{ ...fl, plane: { p: [0, 0.02, 0], n: [0, 1, 0] } }], handles: () => ({ p: i.bar.position.clone().add(new V(0, 0.03, 0)), a: [1, 0, 0], r: 0.014, grip: 'bar28' }) })); const k = o[0].faults.map(f => f[0]).join(); assert(/body inside floor/.test(k) && /hand off its handle/.test(k), k); });
+test('legs: a normal squat passes; a wrung thigh, a turned shin and a sideways knee are reported', () => { const rig = new Rig(META, decode(META, BODY)), f = p => { rig.apply(p); return legFaults(rig).map(x => x[0]).join(); };
+  assert.equal(f({}), ''); assert.equal(f({ thighL: { x: -1.7, z: 0.5 }, thighR: { x: -1.7, z: -0.5 }, shinL: { x: 2 }, shinR: { x: 2 }, footL: { x: -0.4 }, footR: { x: -0.4 } }), '');
+  assert.match(f({ thighL: { tw: Math.PI }, thighR: { tw: -Math.PI } }), /L hipTurn.*R hipTurn/); assert.match(f({ shinL: { x: 1.5, tw: 1.57 } }), /L kneeTurn/); assert.match(f({ shinR: { z: -0.4 } }), /R kneeSide/); });
