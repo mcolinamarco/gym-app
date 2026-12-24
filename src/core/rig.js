@@ -1,6 +1,7 @@
 // Shared rig: builds the skinned body, neutral standing pose, anatomical posing and muscle masks.
 // Works in the browser and in Node (for the clipping check).
 import * as THREE from 'three';
+import { ShoulderSmooth } from './shoulder-smooth.js';
 
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -34,7 +35,7 @@ export class Rig {
     this.meta = META; this.d = data;
     const { pos, si, sw, idx, nv, flag } = data;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(si), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(Array.from(sw, v => v / 255)), 4));
     g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
@@ -64,6 +65,7 @@ export class Rig {
     this.neutral = {}; this.cfg = { abd: 0.24, elbow: 0.14, palm: -0.12 };
     this.buildNeutral();
     this.buildMasks();
+    this.smooth = new ShoulderSmooth(this);
   }
   // Shoulder girdle. The arm hangs from a collarbone that lifts and draws back as the arm is raised, so the whole
   // shoulder rises with it. 'cap' carries the skin over the joint and turns half as far as the arm. Both follow the
@@ -222,7 +224,7 @@ export class Rig {
       this.bones[i].quaternion.copy(Np.clone().invert().multiply(worldR[n]).multiply(Nn));
     });
     this.updateGirdle(); this.updateTwist();
-    this.root.position.set(0, 0, 0); this.root.updateMatrixWorld(true);
+    this.root.position.set(0, 0, 0); this.root.updateMatrixWorld(true); this.smooth.update();
   }
   updateTwist() {
     const r = new THREE.Quaternion();

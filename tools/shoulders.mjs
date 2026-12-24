@@ -22,5 +22,20 @@ export function shoulderLine(rig, s, P = rig.skinned()) {
   for (const p of line) { const d = p.clone().sub(S), h = d.dot(na), o = d.dot(a); if (o > 0.05) break; if (h < low) { low = h; at0 = p; } if (h - low > dent) { dent = h - low; where = at0; } }
   return { dent, where, line };
 }
+// Creases: with the arm above the horizontal the outline runs up the arm, so the dent can't be read. There the skin
+// round the joint must not fold back on itself: the sharpest bend between two neighbouring faces, in degrees.
+export const CREASE = 120;   // judgement: the smoothed shoulder stays under about 105; a pleat is 145 to 177
+const patches = new WeakMap();
+export function shoulderCrease(rig, s, P = rig.skinned()) {
+  let all = patches.get(rig); if (!all) patches.set(rig, all = {});
+  if (!all[s]) { const B = rig.d.pos, ix = rig.d.idx, J = rig.H[rig.bi['upperarm' + s]], v = new V(), ok = i => v.fromArray(B, i * 3).distanceTo(J) < 0.17 && /^(chest|spine|neck|upperarm)/.test(rig.names[rig.dom[i]]), tris = [], edges = new Map();
+    for (let t = 0; t < ix.length; t += 3) { const T = [ix[t], ix[t + 1], ix[t + 2]]; if (!T.every(ok)) continue; for (let k = 0; k < 3; k++) { const a = T[k], b = T[(k + 1) % 3], key = Math.min(a, b) * rig.d.nv + Math.max(a, b); if (!edges.has(key)) edges.set(key, []); edges.get(key).push(tris.length); } tris.push(T); }
+    all[s] = { tris, pairs: [...edges.values()].filter(e => e.length === 2) }; }
+  const { tris, pairs } = all[s], p = i => new V().fromArray(P, i * 3), N = tris.map(T => { const a = p(T[0]); return p(T[1]).sub(a).cross(p(T[2]).sub(a)).normalize(); });
+  return pairs.reduce((m, [a, b]) => Math.max(m, N[a].angleTo(N[b])), 0) * 180 / Math.PI;
+}
 // faults for the pose the rig is in, in the same form as handChecks
-export const shoulderFaults = (rig, P) => ['L', 'R'].map(s => [`${s} shoulder dented (mm)`, shoulderLine(rig, s, P).dent * 1000]).filter(x => x[1] > DENT * 1000);
+export const shoulderFaults = (rig, P) => ['L', 'R'].flatMap(s => { const up = rig.smooth.raised(s), out = [];
+  if (up <= 95) { const d = shoulderLine(rig, s, P).dent; if (d > DENT) out.push([`${s} shoulder dented (mm)`, d * 1000]); }
+  if (up > rig.smooth.full || up > 110) { const c = shoulderCrease(rig, s, P); if (c > CREASE) out.push([`${s} shoulder skin folded (deg)`, c]); }
+  return out; });
