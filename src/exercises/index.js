@@ -29,4 +29,8 @@ export const EXERCISES = [
   { id: 'hammer-curl', name: 'Hammer curl', style: 'Both arms together', load: () => import('./hammer-curl/exercise.js') },
   { id: 'dumbbell-row', name: 'Dumbbell row', style: 'One arm, knee on the bench', load: () => import('./dumbbell-row/exercise.js') },
   { id: 'dumbbell-shoulder-press', name: 'Dumbbell shoulder press', style: 'Seated', load: () => import('./dumbbell-shoulder-press/exercise.js') },
+  { id: 'leg-extension', name: 'Leg extension', style: 'Machine, both legs', load: () => import('./leg-extension/exercise.js') },
+  { id: 'leg-press', name: 'Leg press', style: '45-degree sled', load: () => import('./leg-press/exercise.js') },
+  { id: 'lying-leg-curl', name: 'Lying leg curl', style: 'Machine, both legs', load: () => import('./lying-leg-curl/exercise.js') },
+  { id: 'seated-leg-curl', name: 'Seated leg curl', style: 'Machine, both legs', load: () => import('./seated-leg-curl/exercise.js') },
 ];
