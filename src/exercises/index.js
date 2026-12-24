@@ -33,4 +33,8 @@ export const EXERCISES = [
   { id: 'leg-press', name: 'Leg press', style: '45-degree sled', load: () => import('./leg-press/exercise.js') },
   { id: 'lying-leg-curl', name: 'Lying leg curl', style: 'Machine, both legs', load: () => import('./lying-leg-curl/exercise.js') },
   { id: 'seated-leg-curl', name: 'Seated leg curl', style: 'Machine, both legs', load: () => import('./seated-leg-curl/exercise.js') },
+  { id: 'preacher-curl', name: 'Preacher curl', style: 'EZ bar, seated', load: () => import('./preacher-curl/exercise.js') },
+  { id: 't-bar-row', name: 'T-bar row', style: 'Machine, no chest support', load: () => import('./t-bar-row/exercise.js') },
+  { id: 'dumbbell-shrug', name: 'Dumbbell shrug', style: 'Standing', load: () => import('./dumbbell-shrug/exercise.js') },
+  { id: 'dumbbell-reverse-fly', name: 'Dumbbell reverse fly', style: 'Bent over', load: () => import('./dumbbell-reverse-fly/exercise.js') },
 ];
