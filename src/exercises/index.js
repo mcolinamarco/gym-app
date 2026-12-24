@@ -43,4 +43,10 @@ export const EXERCISES = [
   { id: 'walking-lunge', name: 'Walking lunge', style: 'Dumbbells at the sides', load: () => import('./walking-lunge/exercise.js') },
   { id: 'front-squat', name: 'Front squat', style: 'Barbell, clean grip', load: () => import('./front-squat/exercise.js') },
   { id: 'goblet-squat', name: 'Goblet squat', style: 'Kettlebell held by the horns', load: () => import('./goblet-squat/exercise.js') },
+  { id: 'hip-abduction-machine', name: 'Hip abduction machine', style: 'Seated upright', load: () => import('./hip-abduction-machine/exercise.js') },
+  { id: 'machine-chest-press', name: 'Machine chest press', style: 'Seated, overhand grip', load: () => import('./machine-chest-press/exercise.js') },
+  { id: 'pec-deck-fly', name: 'Pec deck fly', style: 'Machine, handles', load: () => import('./pec-deck-fly/exercise.js') },
+  { id: 'hack-squat', name: 'Hack squat', style: '45-degree sled', load: () => import('./hack-squat/exercise.js') },
+  { id: 'machine-shoulder-press', name: 'Machine shoulder press', style: 'Seated, overhand grip', load: () => import('./machine-shoulder-press/exercise.js') },
+  { id: 'reverse-pec-deck', name: 'Reverse pec deck', style: 'Machine, facing the pad', load: () => import('./reverse-pec-deck/exercise.js') },
 ];
