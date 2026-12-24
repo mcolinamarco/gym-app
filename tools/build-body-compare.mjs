@@ -34,7 +34,7 @@ import * as THREE from 'three';
 const EX = [
   ['body', 'Standing body', 'Same total arm length. The elbow sits lower, the palm is shorter and narrower.'],
   ['bench-press', 'Bench press', 'Elbow bend at the chest: 128° old, 128° new. Coach video about 111°.'],
-  ['push-up', 'Push-up', 'Elbow bend at the bottom: 119° old, 121° new. Coach video 102–108°.'],
+  ['push-up', 'Push-up', 'Elbow bend at the bottom: 119° old, 120° new. Coach video 102–108°.'],
   ['overhead-press', 'Overhead press', 'Bar at the start: 163 cm old, 162 cm new (chin is at 160). In the video it rests at shoulder height.'],
   ['barbell-curl', 'Barbell curl', 'Bar at the top: 170 cm old, 167 cm new (eyes are at 174, chin at 159).'],
   ['romanian-deadlift', 'Romanian deadlift', 'Arms almost straight in both. Shows the new grip.'],
