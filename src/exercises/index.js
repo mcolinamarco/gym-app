@@ -33,4 +33,9 @@ export const EXERCISES = [
   { id: 'leg-press', name: 'Leg press', style: '45-degree sled', load: () => import('./leg-press/exercise.js') },
   { id: 'lying-leg-curl', name: 'Lying leg curl', style: 'Machine, both legs', load: () => import('./lying-leg-curl/exercise.js') },
   { id: 'seated-leg-curl', name: 'Seated leg curl', style: 'Machine, both legs', load: () => import('./seated-leg-curl/exercise.js') },
+  { id: 'incline-bench-press', name: 'Incline bench press', style: 'Barbell, 30° bench', load: () => import('./incline-bench-press/exercise.js') },
+  { id: 'close-grip-bench-press', name: 'Close-grip bench press', style: 'Barbell, flat bench', load: () => import('./close-grip-bench-press/exercise.js') },
+  { id: 'skull-crusher', name: 'Skull crusher', style: 'Barbell, behind the head', load: () => import('./skull-crusher/exercise.js') },
+  { id: 'dumbbell-fly', name: 'Dumbbell fly', style: 'Flat bench', load: () => import('./dumbbell-fly/exercise.js') },
+  { id: 'dip', name: 'Dip', style: 'Parallel bars', load: () => import('./dip/exercise.js') },
 ];
