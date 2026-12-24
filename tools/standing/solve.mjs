@@ -8,11 +8,13 @@ import * as THREE from 'three';
 import { Rig, decode } from '../../src/core/rig.js';
 import { META, BODY } from '../../src/core/body_c.js';
 import { handGrip, gripMarker } from '../../src/core/hand-grip.js';
+import '../../src/core/press-grip.js';
 import { armFrame, armAngles } from '../../src/core/anatomy.js';
 import { bodyMass, centreOfMass } from '../contact.mjs';
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, R = Math.PI / 180;
 export const X = new V(1, 0, 0), Y = new V(0, 1, 0), Z = new V(0, 0, 1);
-export const rig = new Rig(META, decode(META, BODY)), N = rig.neutral, H = n => rig.H[rig.bi[n]], GRIP = handGrip('bar28');
+export const rig = new Rig(META, decode(META, BODY)), N = rig.neutral, H = n => rig.H[rig.bi[n]];
+let GRIP;
 const W = bodyMass(rig), CURL = 0.55;
 
 // smooth curve through [p, value] keyframes, never overshooting them (monotone cubic); flat at both ends when `ends`
@@ -41,7 +43,8 @@ export const skinM = n => { const i = rig.bi[n]; return new M4().copy(rig.bones[
 
 // ---- arms: p = [upper arm x, z, turn; elbow bend from straight; forearm turn; wrist flex; wrist side] ----
 const AF = { L: armFrame(rig, 'L'), R: armFrame(rig, 'R') }, MK = {};
-for (const s of ['L', 'R']) { const m = gripMarker(rig, s, 'bar28'); MK[s] = { c: m.position.clone(), ax: X.clone().applyQuaternion(m.quaternion) }; m.removeFromParent(); }
+export function useGrip(name) { GRIP = handGrip(name); for (const s of ['L', 'R']) { const m = gripMarker(rig, s, name); MK[s] = { c: m.position.clone(), ax: X.clone().applyQuaternion(m.quaternion) }; m.removeFromParent(); } }
+useGrip('bar28');
 export function arm(s, p, chest) {
   const F = AF[s], k = s === 'L' ? 1 : -1, n = 'upperarm' + s;
   const qu = chest.q.clone().multiply(N[par(n)].clone().invert()).multiply(new Q().setFromAxisAngle(X, p[0])).multiply(new Q().setFromAxisAngle(Z, k * p[1])).multiply(N[n]).multiply(new Q().setFromAxisAngle(F.u, k * p[2]));
@@ -101,6 +104,7 @@ export const com = (P, bar, load) => { const c = centreOfMass(P, W); return bar 
 
 // solve the whole table
 export function build(cfg) {
+  useGrip(cfg.grip ?? 'bar28');
   const F = feet(cfg), K = cfg.frames ?? 41, frames = [], log = [], prevArm = {}; let prev = null, swing = 0.02;
   { place({}, H('hips').clone()); const b = body({ lean: 0, knee: 5 }, 0, F, cfg); const P = skinPoints(); let lo = 9; for (const i of footV) lo = Math.min(lo, P[i * 3 + 1]); for (const s of ['L', 'R']) F[s].at.y -= lo - 0.0002; // sole on the floor
     body({ lean: 0, knee: 5 }, 0, F, cfg); const P2 = skinPoints(); let a = 9, z = -9; for (const i of footV) if (P2[i * 3 + 1] < 0.01) { a = Math.min(a, P2[i * 3 + 2]); z = Math.max(z, P2[i * 3 + 2]); } cfg.heel = a; cfg.toe = z; cfg.mid = (a + z) / 2; }

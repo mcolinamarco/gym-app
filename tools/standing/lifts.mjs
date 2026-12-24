@@ -12,6 +12,11 @@ const shoulder = (chest, dir = new V(0.1, -1, 0)) => rig.shoulderAt('L', dir.clo
 // a bar hanging from arms of a given shoulder-to-bar length, at depth barZ (from mid-foot)
 const hang = (reach, gripX) => (p, { chest, cfg }) => { const S = shoulder(chest), zb = cfg.mid + cfg.barZ(p), r = typeof reach === 'function' ? reach(p) : reach; return new V(0, S.y - Math.sqrt(Math.max(0, r * r - (S.x - gripX) ** 2 - (S.z - zb) ** 2)), zb); };
 const BACK = process.env.BACK ? JSON.parse(process.env.BACK) : [0, 1.541, -0.0672];
+// overhead press: upper arm angle forward of straight down (measured), and the bar from the shoulders to straight arms
+const UA = smooth([[0, 33], [.16, 46], [.3, 64], [.5, 100], [.8, 150], [1, 182]]);
+const PRESS = [[-.4, .3, 0, 2.2, 0, -.2, 0], [-.4, .3, .8, 2.2, 0, -.2, 0], [-.4, .3, -.8, 2.2, 0, -.2, 0], [-.6, .2, -2, 2.2, -.6, -.1, 0], [-.6, .2, 2, 2.2, .6, -.1, 0]];
+const RACKY = +(process.env.RY ?? 1.50);
+const RACK = (p, { chest, cfg }) => { const S = rig.shoulderAt('L', new V(.15, 1, -.05).normalize()).applyMatrix4(chest.m), z = cfg.mid + cfg.barZ(p), top = S.y + Math.sqrt(.655 ** 2 - (S.x - cfg.gripX) ** 2 - (S.z - z) ** 2); return new V(0, RACKY + (top - RACKY) * p, z); };
 export const LIFTS = {
   // Side view: Alan Thrall "How To Squat - Any Style" 6:37-6:43, high-bar half (MediaPipe, two reps); front view 11:28-11:43.
   // knee = bend; lean = trunk from vertical, less the 3 deg by which the shoulder sits ahead of the hip when upright
@@ -23,9 +28,11 @@ export const LIFTS = {
   deadlift: { stance: 0.28, toeOut: 12, load: 0.8, gripX: 0.27,
     pose: track({ lean: [[0, 74], [.3, 66], [.55, 53.5], [.8, 32], [.9, 17.5], [1, -3]], knee: [[0, 78.1], [.3, 60], [.6, 43], [.8, 32], [.9, 21], [1, 3]], neck: [[0, -14], [1, 0]], head: [[0, -8], [1, 0]] }, smooth),
     over: p => -0.012 * p, barZ: smooth([[0, .015], [.1, .024], [.3, .032], [.57, .0465], [.65, .046], [.78, .037], [.87, .037], [1, .055]]), bar: hang(0.66, 0.27), arms: { wrist: 0, bend: [2, 9], flexW: 5, fore: 30, foreW: 12 } },
-  'overhead-press': { stance: 0.30, toeOut: 12, load: 0.35, gripX: 0.25,
-    pose: track({ lean: [[0, -8], [.45, -8], [1, 0]], knee: [[0, 3], [1, 3]], neck: [[0, -6], [.5, -6], [1, 6]], head: [[0, 0], [1, 0]] }),
-    bar: (p, { cfg }) => new V(0, 1.44 + 0.66 * p, cfg.mid + 0.06 - 0.06 * p), arms: { flex: [-45, 20], flexW: 15, bend: [3, 145], fore: 50, foreW: 25 } },
+  // p = 0 is the bar on the shoulders. Side view: Alan Thrall "How To Overhead Press" 5:15-5:19, one rep (MediaPipe); front 0:05-0:09.
+  'overhead-press': { stance: 0.30, toeOut: 12, load: 0.35, gripX: 0.25, grip: 'bar28press',
+    pose: track({ lean: [[0, -19], [.16, -17], [.33, -14], [.5, -10], [.8, -3], [1, 1.5]], bend: [[0, -11], [.5, -6], [1, 0]], knee: [[0, 6], [1, 3]], neck: [[0, -2], [.4, -2], [.8, 5], [1, 5]], head: [[0, 0], [1, 0]] }, smooth),
+    barZ: smooth([[0, .035], [.45, .035], [.75, .0], [1, -.02]]), bar: RACK, over: p => -0.02,
+    arms: p => { const f = UA(p) * Math.PI / 180, o = .28; return { wrist: -8, flex: [-45, 20], flexW: 12, side: [-15, 25], bend: [3, 150], axisTol: 1, elbow: [o, -Math.cos(f) * .96, Math.sin(f) * .96], elbowW: .15, starts: PRESS }; } },
   'barbell-row': { stance: 0.32, toeOut: 12, load: 0.45, gripX: 0.33,
     pose: track({ lean: [[0, 65], [1, 65]], knee: [[0, 35], [1, 35]], neck: [[0, -15], [1, -15]], head: [[0, -5], [1, -5]] }),
     barZ: p => 0.02 - 0.08 * p, bar: hang(p => 0.625 - 0.36 * p, 0.33), arms: { bend: [3, 130] } },

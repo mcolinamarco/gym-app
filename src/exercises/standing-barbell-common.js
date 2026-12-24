@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { repLength, repDepth, sampleRep } from '../core/motion.js';
 import { BAR } from '../core/props-barbell.js';
 import { handGrip } from '../core/hand-grip.js';
-export const GRIP = handGrip('bar28'), CURL = 0.55;
+const CURL = 0.55;
 
 // plates: per side, from the collar out: [radius, thickness] in metres
 export function makeBar(material, plates) {
@@ -14,8 +14,9 @@ export function makeBar(material, plates) {
   return g;
 }
 const NONE = /^$/;   // the bar is held, so nothing may count as leaning on it
-export function standingLift({ table, tempo, plates, load, ...ex }) {
+export function standingLift({ table, tempo, plates, load, gripName = 'bar28', ...ex }) {
   const plateEnd = BAR.inner + 0.032 + plates.reduce((a, [, t]) => a + t + 0.001, 0), plateMid = (BAR.inner + 0.032 + plateEnd) / 2, plateR = Math.max(...plates.map(p => p[0]));
+  const GRIP = handGrip(gripName);
   return {
     curl: CURL, grip: GRIP, length: repLength(tempo), tempo, ...ex,
     create(rig, material) {
@@ -31,7 +32,7 @@ export function standingLift({ table, tempo, plates, load, ...ex }) {
           ...[1, -1].map(s => ({ name: 'plates', cyl: { p: side(s, plateMid), a: [1, 0, 0], r: plateR, half: (plateEnd - BAR.inner) / 2 }, parts: NONE })),
         ],
         loads: () => [{ name: 'barbell', p: bar.position.clone(), f: [0, -table.load, 0] }],
-        handles: s => ({ p: side(s === 'L' ? 1 : -1, table.gripX), a: [1, 0, 0], r: BAR.r, grip: 'bar28', length: 0.3 }),
+        handles: s => ({ p: side(s === 'L' ? 1 : -1, table.gripX), a: [1, 0, 0], r: BAR.r, grip: gripName, length: 0.3 }),
       };
     },
   };
