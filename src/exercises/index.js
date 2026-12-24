@@ -33,4 +33,9 @@ export const EXERCISES = [
   { id: 'leg-press', name: 'Leg press', style: '45-degree sled', load: () => import('./leg-press/exercise.js') },
   { id: 'lying-leg-curl', name: 'Lying leg curl', style: 'Machine, both legs', load: () => import('./lying-leg-curl/exercise.js') },
   { id: 'seated-leg-curl', name: 'Seated leg curl', style: 'Machine, both legs', load: () => import('./seated-leg-curl/exercise.js') },
+  { id: 'cable-lateral-raise', name: 'Cable lateral raise', style: 'Both arms, cables crossed', load: () => import('./cable-lateral-raise/exercise.js') },
+  { id: 'cable-curl', name: 'Cable curl', style: 'EZ bar, low pulley', load: () => import('./cable-curl/exercise.js') },
+  { id: 'cable-overhead-extension', name: 'Overhead cable triceps extension', style: 'Rope, facing away', load: () => import('./cable-overhead-extension/exercise.js') },
+  { id: 'chin-up', name: 'Chin-up', style: 'Underhand grip', load: () => import('./chin-up/exercise.js') },
+  { id: 'plank', name: 'Plank', style: 'On the forearms', load: () => import('./plank/exercise.js') },
 ];
