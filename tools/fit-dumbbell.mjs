@@ -15,6 +15,8 @@ const V = THREE.Vector3, R = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t;
 const armDir = (up, fwd) => new V(Math.sin(up * R) * Math.cos(fwd * R), -Math.cos(up * R), Math.sin(up * R) * Math.sin(fwd * R));
 // direction the forearm bends toward, for an elbow whose hinge points along h (body's left = +x)
 const bendAbout = (h, up, fwd) => new V(...h).cross(armDir(up, fwd)).normalize();
+// upper arm pointing so many degrees ahead of straight down seen from the side, and out seen from the front, as armDir wants it
+const raised = (ahead, out) => { const z = Math.tan(ahead * R), x = Math.tan(out * R); return [Math.atan(Math.hypot(x, z)) / R, Math.atan2(z, x) / R]; };
 const curve = pts => (pts.length === 1 ? () => pts[0][1] : through(pts));
 
 // seated press: how far the back pad leans; which way the forearms point
@@ -44,16 +46,16 @@ export const FIT = {
       const arm = { up: u, fwd: f, to: [mix(-1, 0, k), 0, mix(0.35, 1, k)], bend: bend(p), palm: new V(-0.8, 0, -0.6).lerp(new V(...armDir(u - 90, f).toArray()), k).toArray() };
       return { trunk: {}, pelvis: [0, s.pelvisY, -0.057], feet: s.feet, arms: { L: arm, R: arm } }; };
   })() },
+  // both curls: ahead, out = how far the upper arm points ahead of and out from straight down, in degrees
   'hammer-curl': { name: 'HAMMER', frame: (() => {
-    const up = curve([[0, 14], [0.55, 45], [1, 74]]), fwd = curve([[0, 40], [0.55, 70], [1, 74]]), bend = curve([[0, 10], [0.55, 52], [1, 122]]);
-    return p => { const s = stand({ x: 0.15 }), u = up(p), f = fwd(p), arm = { up: u, fwd: f, to: bendAbout([-1, 0, 0], u, f), bend: bend(p), turn: 0 };
+    const ahead = curve([[0, 14], [0.5, 17], [1, 14]]), out = curve([[0, 10], [1, 11]]), bend = curve([[0, 18], [1, 110]]);
+    return p => { const s = stand({ x: 0.13 }), [u, f] = raised(ahead(p), out(p)), arm = { up: u, fwd: f, to: bendAbout([-1, 0, 0], u, f), bend: bend(p), turn: 0 };
       return { trunk: {}, pelvis: [0, s.pelvisY, -0.057], feet: s.feet, arms: { L: arm, R: arm } }; };
   })() },
   'dumbbell-curl': { name: 'CURL', frame: (() => {
-    const up = curve([[0, 15], [0.5, 44], [1, 70]]), fwd = curve([[0, 30], [0.5, 66], [1, 72]]), bend = curve([[0, 11], [0.5, 57], [1, 122]]), turn = curve([[0, 0], [0.4, -82], [1, -84]]);
-    return p => { const s = stand({ x: 0.15 }), u = up(p), f = fwd(p);
-      const arm = { up: u, fwd: f, to: bendAbout([-1, 0.2 * Math.min(1, p / 0.4), 0], u, f), bend: bend(p), turn: turn(p) }, hang = { up: 15, fwd: 30, to: bendAbout([-1, 0, 0], 15, 30), bend: 11, turn: 0 };
-      return { trunk: {}, pelvis: [0, s.pelvisY, -0.057], feet: s.feet, arms: { L: hang, R: arm } }; };
+    const ahead = curve([[0, 7], [0.5, 12], [1, 26]]), out = curve([[0, 14], [0.5, 13], [1, 9]]), bend = curve([[0, 10], [1, 122]]);
+    const at = p => { const [u, f] = raised(ahead(p), out(p)); return { up: u, fwd: f, to: bendAbout([-1, 0, 0], u, f), bend: bend(p), turn: -84 }; };
+    return p => { const s = stand({ x: 0.15 }); return { trunk: {}, pelvis: [0, s.pelvisY, -0.057], feet: s.feet, arms: { L: at(0), R: at(p) } }; };
   })() },
   'dumbbell-shoulder-press': { name: 'PRESS', grip: handGrip('db32press'), prepareRig: rig => rig.smooth.from(45, 80), frame: (() => {
     const up = curve([[0, 60], [0.3, 97], [0.7, 136], [1, 164]]), fwd = curve([[0, 32], [1, 25]]), bend = curve([[0, 134], [0.3, 94], [0.7, 50], [1, 13]]), lean = -RECLINE;
