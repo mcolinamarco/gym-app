@@ -1,10 +1,10 @@
 // Builds a review page with every exercise on it: the app's own code, a picker, and close-up views of each hand.
-// Usage: node tools/build-preview.mjs <output folder>
+// Usage: node tools/build-preview.mjs <output folder> ["<page title>" <exercise id> ...]   (no ids: every exercise)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = process.argv[2]; if (!out) throw new Error('usage: node tools/build-preview.mjs <output folder>');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = process.argv[2], title = process.argv[3] ?? 'Gym App preview: rebuilt body', ids = process.argv.slice(4); if (!out) throw new Error('usage: node tools/build-preview.mjs <output folder> ["<page title>" <exercise id> ...]');
 fs.mkdirSync(out, { recursive: true }); for (const d of ['src', 'vendor']) fs.cpSync(path.join(root, d), path.join(out, d), { recursive: true });
 let h = fs.readFileSync(path.join(root, 'exercise.html'), 'utf8'); const put = (a, b) => { if (!h.includes(a)) throw new Error('exercise.html changed: ' + a); h = h.replace(a, () => b); };
-put('<title>Exercise</title>', '<title>Gym App preview: rebuilt body</title>\n<meta name="claude:search" content="Interactive 3D preview of eight strength exercises for runners, shown on an anatomical figure. Pick an exercise, play or scrub the rep, rotate the figure, and switch to a close-up of either hand. Dark page, orange muscle shading.">');
+put('<title>Exercise</title>', '<title>' + title + '</title>\n<meta name="claude:search" content="Interactive 3D preview of strength exercises, shown on an anatomical figure. Pick an exercise, play or scrub the rep, rotate the figure, and switch to a close-up of either hand. Dark page, orange muscle shading.">');
 put('<link rel="icon" href="icon.svg" type="image/svg+xml">\n', '');
 put('</style>', '.pick{pointer-events:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;font:inherit;font-size:16px;margin:0 0 8px;max-width:100%}\n</style>');
 put('<a class="back" href="./">‹ All exercises</a>', '<select class="pick" id="pick" aria-label="Exercise"></select>');
@@ -13,11 +13,12 @@ put('  <div class="row">\n    <button class="tg" id="tMus"', '  <details><summar
 put('<output id="amtO">75</output></label>\n', '<output id="amtO">75</output></label>\n  </div></details>\n');
 put('.pick{', 'summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:28px;line-height:28px}\n.pick{');
 h = h.slice(0, h.indexOf('<script type="module">')) + `<script type="module">
-import { EXERCISES } from './src/exercises/index.js';
+import { EXERCISES as ALL } from './src/exercises/index.js';
 import { play } from './src/core/player.js';
 import * as THREE from 'three';
+const ONLY = ${JSON.stringify(ids)}, EXERCISES = ONLY.length ? ALL.filter(e => ONLY.includes(e.id)) : ALL;
 const $ = id => document.getElementById(id), pick = $('pick'), views = [...$('views').children], p = new THREE.Vector3(), q = new THREE.Quaternion();
-for (const e of EXERCISES) pick.append(new Option(e.name + (e.id.startsWith('split-squat') ? ' (' + e.style.split(' style')[0].toLowerCase() + ')' : ''), e.id));
+for (const e of EXERCISES) pick.append(new Option(e.name + (EXERCISES.filter(x => x.name === e.name).length > 1 ? ' (' + e.style.toLowerCase() + ')' : ''), e.id));
 let now = null, view = '', shown = '', home = null, turn = 0;
 // keep the camera on one hand as it moves; drag still rotates round it
 function onFrame({ rig, ctl, cam }) {
@@ -42,7 +43,7 @@ async function show(id) {
 }
 pick.onchange = () => { try { history.replaceState(null, '', '#' + pick.value); } catch {} show(pick.value); };
 addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && id !== pick.value) show(id); });
-show(location.hash.slice(1) || 'romanian-deadlift');
+show(location.hash.slice(1) || (ONLY[0] ?? 'romanian-deadlift'));
 </script>
 </body>
 </html>
