@@ -4,7 +4,7 @@ const PI = Math.PI, L = (b, t, th) => ['L', b, t, th];
 // the male's trunk heights -> hers, joint by joint (hip, spine, chest, shoulder, neck, head)
 const M = [.9, .998, 1.093, 1.2225, 1.475, 1.582, 1.683], F = [.80, .894, .979, 1.134, 1.356, 1.444, 1.555];
 const T = (x, y, s = 'f') => { let k = 0; while (k < M.length - 2 && y > M[k + 1]) k++; return ['T', x * .83, F[k] + (y - M[k]) * (F[k + 1] - F[k]) / (M[k + 1] - M[k]), s]; }, O = (x, y, s = 'f') => ['T', x, y, s];
-export const STROKES_F = [
+const LIST = [
   { a: [O(0, 1.138), O(0, 1.09), O(0, 1.0)], once: true },                          // linea alba
   { a: [O(.004, 1.092), O(.022, 1.083), O(.045, 1.084), O(.068, 1.097)] },          // the band just above the navel
   { a: [O(.075, 1.138), O(.075, 1.10), O(.064, 1.04), O(.046, .99)] },               // outer edge of the abdominals
@@ -28,3 +28,6 @@ export const STROKES_F = [
   { a: [L('upperarm', .32, 2.6), L('upperarm', .5, 2.75), L('upperarm', .7, 2.9)] },   // triceps
   { a: [L('forearm', .05, .9), L('forearm', .5, .6)] },
 ];
+// heights above were set on the 170 cm version
+const K = 1.676 / 1.70;
+export const STROKES_F = LIST.map(l => ({ ...l, a: l.a.map(q => q[0] === 'T' ? ['T', q[1] * K, q[2] * K, q[3]] : q) }));

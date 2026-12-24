@@ -8,7 +8,7 @@ def both(k, w): return {'armslegs/%s-%s' % (s, k): w for s in 'lr'}
 def size(k, w): return {'measure/measure-' + k: w}
 # MakeHuman's woman has narrow shoulders, short arms, fingers and feet, and a very small waist next to the survey in
 # measure.mjs. These sliders bring the bones to the measured lengths, the same for every option; fit.mjs does the rest.
-FOOT_L, FOOT_W = .40, .16   # shorter and narrower than the survey's middle woman: Miguel's call
+FOOT_L, FOOT_W = .27, .21   # shorter and narrower than the survey's middle woman: Miguel's call
 BONES = {**size('shoulder-dist-incr', .55), **size('upperarm-length-incr', .22), **size('lowerarm-length-incr', .50),
          **both('foot-scale-depth-incr', FOOT_L), **both('foot-scale-horiz-decr', FOOT_W), **both('hand-fingers-length-incr', .68)}
 FACE = {'mouth/mouth-angles-up': .15, 'eyebrows/eyebrows-trans-up': .15, 'mouth/mouth-lowerlip-volume-incr': .25, 'mouth/mouth-upperlip-volume-incr': .2,

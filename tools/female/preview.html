@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#262624">
 <title>Female body preview</title>
-<meta name="claude:search" content="Interactive 3D view of an athletic female figure in a sports top and shorts, beside the male figure for scale. Switch pose, turn her, zoom to face, chest, hand or feet, and read her measurements against published ones.">
+<meta name="claude:search" content="Interactive 3D view of an athletic female figure in a sports top and shorts, beside the male figure for scale. Switch between a high bun, a ponytail, a short crop and no hair, change pose, turn her, zoom to head, top or feet, and read her measurements against published ones.">
 <style>
 :root{color-scheme:dark;--bg:#262624;--ink:#E8E6DC;--mute:#A6A39A;--line:#3B3A36;--panel:#2E2D2A;--or:#D97757}
 *{box-sizing:border-box;min-width:0}
@@ -34,9 +34,10 @@ th:first-child,td:first-child{text-align:left;padding-left:0}th{color:var(--mute
 <div class="top"><h1 id="name">Female body</h1><p id="note"></p></div>
 <p id="load">Loading bodies…</p>
 <div class="dock">
+  <div class="seg" role="group" aria-label="Hair" id="hair"><button data-h="bun">High bun</button><button data-h="pony">Ponytail</button><button data-h="crop">Short crop</button><button data-h="none">None</button></div>
   <div class="seg" role="group" aria-label="Pose" id="bodies"><button data-b="stand">Standing</button><button data-b="up">Arms up</button><button data-b="squat">Squat</button></div>
   <div class="seg" role="group" aria-label="View" id="views"><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="back">Back</button><button data-v="turn">Turn</button></div>
-  <div class="seg" role="group" aria-label="Close-up" id="close"><button data-v="face">Face</button><button data-v="chest">Top</button><button data-v="hand">Hand</button><button data-v="feet">Feet</button></div>
+  <div class="seg" role="group" aria-label="Close-up" id="close"><button data-v="face">Face</button><button data-v="headside">Profile</button><button data-v="headback">Behind</button><button data-v="chest">Top</button><button data-v="feet">Feet</button></div>
   <details><summary>Measurements</summary><div class="in"><table id="tab"></table><p id="src"></p></div></details>
 </div>
 <script type="module">
@@ -47,30 +48,33 @@ import { createView } from './core/view.js';
 const $ = id => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NOTE = { stand: 'Drag to turn, pinch or scroll to zoom.', up: 'Checks the shoulders and the top.', squat: 'Checks the hips and the shorts.' };
 const TAB = [['Centimetres', 'Hers', 'Lean women', 'All women'],
-  ['Chest, round', '87.2', '88.5', '95.6'], ['Chest, front to back', '23.2', '22.6', '25.3'], ['Foot length', '24.3', '25.2', '25.6'], ['Foot width', '8.9', '9.4', '9.5'], ['Waist, round', '69.1', '77.7', '86.8'], ['Hips, round', '98.5', '98.1', '104.8'], ['Thigh, round', '57.4', '57.8', '63.2'], ['Calf, round', '35.3', '36.2', '38.3'], ['Upper arm, round', '27.3', '29.1', '31.0'], ['Wrist, round', '13.8', '15.7', '15.9'], ['Hand length', '18.9', '18.7', '18.7'], ['Shoulder to elbow', '27.0', '', '27.0'], ['Elbow to wrist', '25.9', '', '25.9'], ['Knee height', '49.6', '', '48.9']];
+  ['Height', '167.6', '', ''], ['Chest, round', '85.5', '87.2', '95.7'], ['Chest, front to back', '22.7', '22.4', '25.0'], ['Foot length', '23.3', '24.9', '25.3'], ['Foot width', '8.6', '9.2', '9.4'], ['Waist, round', '68.1', '75.9', '86.6'], ['Hips, round', '95.9', '96.0', '103.5'], ['Thigh, round', '55.9', '57.1', '62.5'], ['Calf, round', '34.8', '36.1', '37.9'], ['Upper arm, round', '26.9', '28.1', '30.8'], ['Wrist, round', '13.6', '15.4', '15.8'], ['Hand length', '18.6', '18.4', '18.5'], ['Shoulder to elbow', '26.6', '', '26.6'], ['Elbow to wrist', '25.5', '', '25.5'], ['Knee height', '48.9', '', '48.2']];
 $('tab').innerHTML = TAB.map((r, i) => '<tr>' + r.map(x => i ? `<td>${x}</td>` : `<th>${x}</th>`).join('') + '</tr>').join('');
-$('src').textContent = 'Published sizes for women about 170 cm tall: US Army survey 2012 (250 women; lean = the 48 with the smallest waists for their height), and de Leva 1996 for shoulder to elbow, elbow to wrist and knee height. The survey measured the upper arm flexed and the waist at the navel; hers is relaxed, and at the narrowest point.';
+$('src').textContent = 'She is 5 ft 6 in without hair. Published sizes for women about that tall: US Army survey 2012 (367 women; lean = the 76 with the smallest waists for their height), and de Leva 1996 for shoulder to elbow, elbow to wrist and knee height. The survey measured the upper arm flexed and the waist at the navel; hers is relaxed, and at the narrowest point.';
 try {
-  const mods = await Promise.all(['body_f', 'body_c'].map(f => import(`./core/${f}.js`))), { STROKES_F } = await import('./core/strokes-female.js');
-  const rigs = mods.map(m => { const r = new Rig(m.META, decode(m.META, m.BODY)); if (m.META.female) { const n = m.META.nv, w = new Int8Array(r.d.girdle.buffer, r.d.girdle.byteOffset + n * 2, n * 3); r.wear = Float32Array.from(w, x => x / 127); r.lines = STROKES_F; } return r; });
-  const [her, male] = rigs, view = createView($('c'), rigs), cam = view.cam, ctl = new OrbitControls(cam, $('c')); ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = .3; ctl.maxDistance = 14;
+  const mods = await Promise.all(['bun', 'pony', 'crop', 'none'].map(h => 'body_' + h).concat('body_c').map(f => import(`./core/${f}.js`))), { STROKES_F } = await import('./core/strokes-female.js');
+  const rigs = mods.map(m => { const r = new Rig(m.META, decode(m.META, m.BODY)); if (m.META.female) { const n = m.META.nv, w = new Int8Array(r.d.girdle.buffer, r.d.girdle.byteOffset + n * 2, n * 3); r.wear = Float32Array.from(w, x => x / 127); r.strand = Float32Array.from(new Uint8Array(r.d.girdle.buffer, r.d.girdle.byteOffset + n * 5, n), x => x / 255); r.knot = m.META.knot; r.lines = STROKES_F; } return r; });
+  const HAIR = { bun: rigs[0], pony: rigs[1], crop: rigs[2], none: rigs[3] }, male = rigs[4]; let hair = 'bun', her = rigs[0]; const view = createView($('c'), rigs), cam = view.cam, ctl = new OrbitControls(cam, $('c')); ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = .3; ctl.maxDistance = 14;
   const LEAN = .55, SHIN = .6, two = (k, f) => ({ [k + 'L']: f(1), [k + 'R']: f(-1) });   // each joint turns relative to the one above it
   const POSE = { stand: {}, up: two('upperarm', k => ({ z: k * 2.75 })), squat: { hips: { x: LEAN }, neck: { x: -.2 }, head: { x: -.15 }, ...two('upperarm', () => ({ x: -1.45 - LEAN })), ...two('thigh', k => ({ x: -1.4 - LEAN, z: k * .22 })), ...two('shin', k => ({ x: 1.4 + SHIN, z: -k * .12 })), ...two('foot', k => ({ x: -SHIN, z: -k * .1 })) } };
-  let body = 'stand', mode = 'front', turn = false; const CLOSE = { face: ['head', .44, .55, .02], chest: ['chest', .62, .5, .16], hand: ['f31L', .34, .9, 0], feet: ['footL', .62, .6, 0] };
+  let body = 'stand', mode = 'front', turn = false; const CLOSE = { face: ['head', .56, .6, .03], headside: ['head', .56, 1.571, .03], headback: ['head', .56, 2.6, .03], chest: ['chest', .62, .5, .16], hand: ['f31L', .34, .9, 0], feet: ['footL', .62, .6, 0] };
   const pose = () => rigs.forEach(r => { r.apply(POSE[body], .55); const P = r.skinned(); let lo = 9; for (let i = 1; i < P.length; i += 3) lo = Math.min(lo, P[i]); r.root.position.y = -lo; });
   const spin = a => rigs.forEach(r => { r.root.rotation.y = a; }), v3 = new THREE.Vector3();
-  const go = () => { spin(0); pose(); const close = CLOSE[mode]; turn = mode === 'turn' && !still; rigs.forEach((r, i) => { r.root.position.x = (i - .5) * (mode === 'feet' ? .62 : .95); r.root.visible = !close || mode === 'feet' || r === her; });
+  // changing the hair keeps the camera where it is
+  const keep = () => { const c = cam.position.clone(), t = ctl.target.clone(), a = rigs[0].root.rotation.y; go(); cam.position.copy(c); ctl.target.copy(t); if (!CLOSE[mode]) spin(a); ctl.update(); };
+  const go = () => { spin(0); pose(); const close = CLOSE[mode]; turn = mode === 'turn' && !still; her = HAIR[hair]; view.U.uKnot.value.set(...her.knot); rigs.forEach(r => { r.root.position.x = (r === male ? .5 : -.5) * (mode === 'feet' ? .62 : .95); r.root.visible = r === her || (r === male && (!close || mode === 'feet')); });
     const w = innerWidth, h = innerHeight, dh = h - document.querySelector('.dock').getBoundingClientRect().top, head = 78; cam.setViewOffset(w, h, 0, (dh - head) / 2, w, h); const t = Math.tan(cam.fov * Math.PI / 360), free = Math.max(.3, (h - dh - head) / h);
     let tall = body === 'up' ? 2.4 : 1.95, wide = 1.95, a = 0, x = 0, y = tall / 2 - .05, z = 0, el = .1;
     if (close) { her.root.updateMatrixWorld(true); her.bones[her.bi[close[0]]].getWorldPosition(v3); [x, y, z] = v3.toArray(); y += close[3]; tall = close[1]; wide = mode === 'feet' ? 1.25 : close[1]; a = close[2]; el = mode === 'feet' ? .5 : .05; if (mode === 'feet') { x = 0; y = .06; } }
     else spin({ side: Math.PI / 2, back: Math.PI, turn: .6 }[mode] || 0);
     const d = Math.max(tall / 2 / t / free, wide / 2 / t / cam.aspect) + (close ? 0 : .2); ctl.target.set(x, y, z); cam.position.set(x + Math.sin(a) * Math.cos(el) * d, y + Math.sin(el) * d, z + Math.cos(a) * Math.cos(el) * d); cam.near = .05; cam.updateProjectionMatrix(); ctl.update();
-    document.querySelectorAll('#bodies button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === body)); document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mode)); $('note').textContent = NOTE[body]; };
+    document.querySelectorAll('#hair button').forEach(b => b.setAttribute('aria-pressed', b.dataset.h === hair)); document.querySelectorAll('#bodies button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === body)); document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mode)); $('note').textContent = NOTE[body]; };
+  document.querySelectorAll('#hair button').forEach(b => b.onclick = () => { hair = b.dataset.h; keep(); });
   document.querySelectorAll('#bodies button').forEach(b => b.onclick = () => { body = b.dataset.b; go(); }); document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { mode = b.dataset.v; go(); });
   const size = () => { view.size(innerWidth, innerHeight); go(); }; addEventListener('resize', size); document.querySelector('details').addEventListener('toggle', () => { if (!document.querySelector('details').open) go(); });
   size(); $('load').remove(); let last = performance.now();
   const tick = t => { if (turn) spin(rigs[0].root.rotation.y + Math.min(.05, (t - last) / 1000) * .5); last = t; ctl.update(); view.render(); if (!window.hold) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
-  window.page = { set(b, m) { body = b; mode = m; go(); ctl.update(); view.render(); } }; document.documentElement.dataset.ready = 1;
+  window.page = { set(b, m, h) { body = b; mode = m; if (h) hair = h; go(); ctl.update(); view.render(); } }; document.documentElement.dataset.ready = 1;
 } catch (e) { console.error(e); $('load').textContent = "The 3D view couldn't start in this browser."; }
 </script>
 </body>
