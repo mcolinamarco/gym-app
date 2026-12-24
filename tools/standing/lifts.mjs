@@ -1,4 +1,3 @@
-// DRAFT: placeholder angles to test the solver, not measured yet.
 // Keyframes of each standing lift. p = 0 is the first pose of the rep, p = 1 the far end of the movement.
 import * as THREE from 'three';
 import { curve as curve0, rig } from './solve.mjs';
@@ -11,9 +10,9 @@ const onChest = at => (p, { chest }) => new V(...at).applyMatrix4(chest.m).setX(
 const shoulder = (chest, dir = new V(0.1, -1, 0)) => rig.shoulderAt('L', dir.clone().normalize()).applyMatrix4(chest.m);
 // a bar hanging from arms of a given shoulder-to-bar length, at depth barZ (from mid-foot)
 const hang = (reach, gripX) => (p, { chest, cfg }) => { const S = shoulder(chest), zb = cfg.mid + cfg.barZ(p), r = typeof reach === 'function' ? reach(p) : reach; return new V(0, S.y - Math.sqrt(Math.max(0, r * r - (S.x - gripX) ** 2 - (S.z - zb) ** 2)), zb); };
-const BACK = process.env.BACK ? JSON.parse(process.env.BACK) : [0, 1.541, -0.0672];
+const BACK = [0, 1.541, -0.0672];
 // overhead press: upper arm angle forward of straight down (measured), and the bar from the shoulders to straight arms
-const UA = smooth([[0, 38], [.1, 55], [.32, 98], [.7, 150], [1, 180]]), OPEN = smooth([[0, +(process.env.E0 ?? 144)], [.1, 134.5], [.32, 103], [.7, 54], [1, 17]]);
+const UA = smooth([[0, 38], [.1, 55], [.32, 98], [.7, 150], [1, 180]]), OPEN = smooth([[0, 144], [.1, 134.5], [.32, 103], [.7, 54], [1, 17]]);
 const PRESS = [[-.4, .3, 0, 2.2, 0, -.2, 0], [-.4, .3, .8, 2.2, 0, -.2, 0], [-.4, .3, -.8, 2.2, 0, -.2, 0], [-.6, .2, -2, 2.2, -.6, -.1, 0], [-.6, .2, 2, 2.2, .6, -.1, 0]];
 // the elbow opening sets how far the bar is from the shoulder joint, and so its height
 const PALM = smooth([[0, .372], [.25, .383], [1, .383]]); // elbow to the middle of a bar in the palm; less at the shoulders, where the wrist gives a little
@@ -24,7 +23,7 @@ const byArms = (ua, fa, out, REACH = 0.386) => (p, { chest, cfg }) => { const u 
 const elbowAt = (ua, out, w = .02) => p => ({ elbow: [out(p), -Math.cos(ua(p) * D2R), Math.sin(ua(p) * D2R)], elbowW: w });
 const CURL_WRIST = smooth([[0, -8], [.5, -15], [1, -15]]);
 const CURL = smooth([[0, 3], [.35, 7], [.62, 14], [.85, 37], [1, 50]]), CURL_BEND = smooth([[0, 15], [.3, 68], [.6, 118], [.85, 131], [1, 127]]), CURL_OUT = () => .23;
-const ROW = smooth([[0, -8], [.3, -20], [.6, -48], [1, -82]]), ROW_FORE = smooth([[0, 2], [.3, 9], [.6, 20], [1, 24]]), ROW_OUT = smooth([[0, .16], [.35, .27], [1, .35]]);
+const ROW = smooth([[0, -8], [.3, -20], [.6, -48], [1, -80]]), ROW_FORE = smooth([[0, 2], [.3, 9], [.6, 20], [1, 25]]), ROW_OUT = smooth([[0, .16], [.35, .27], [1, .35]]);
 export const LIFTS = {
   // Side view: Alan Thrall "How To Squat - Any Style" 6:37-6:43, high-bar half (MediaPipe, two reps); front view 11:28-11:43.
   // knee = bend; lean = trunk from vertical, less the 3 deg by which the shoulder sits ahead of the hip when upright
