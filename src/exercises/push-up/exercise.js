@@ -1,5 +1,6 @@
 // Push-up. Technique, body angles and speed from E3 Rehab (side-on rep and the view from above); see tools/solve-push-up.mjs.
 import { repLength, repDepth, sampleRep } from '../../core/motion.js';
+import { blades } from '../../core/shoulder-blades.js';
 import { floorHand } from './hand.js';
 import { FLOOR_HAND } from './hand-data.js';
 import { PUSHUP } from './table.js';
@@ -15,16 +16,16 @@ export default {
   curl: CURL, length: repLength(TEMPO), tempo: TEMPO,
   camera: { pos: [2.9, 1.3, 2.4], target: [0, 0.3, 0.85], minDistance: 0.8, orbit: { r: 3.6, y: 1.2, cz: 0.85 } },
   load: 'Body weight',
-  prepareRig: rig => rig.smooth.from(45, 80),
+  prepareRig: rig => { rig.smooth.from(15, 40); blades(rig); },
   create(rig) {
     const hands = { L: floorHand(rig, 'L', FLOOR_HAND), R: floorHand(rig, 'R', FLOOR_HAND) };
-    const frameAt = t => { const d = repDepth(TEMPO, t); return { ...sampleRep(PUSHUP.frames, d.p, []), phase: d.phase }; };
+    const frameAt = t => { const d = repDepth(TEMPO, t); return { ...sampleRep(PUSHUP.frames, d.p, ['blades']), phase: d.phase }; };
     const floor = { p: [0, 0, 0], n: [0, 1, 0] };
     return {
-      attached: [], placed: [], table: PUSHUP, palmsLoaded: true, poseAt: t => frameAt(t).pose,
+      attached: [], placed: [], table: PUSHUP, palmsLoaded: true, poseAt: t => { const fr = frameAt(t); rig.blades = fr.blades[0]; return fr.pose; },
       supports: () => [{ name: 'floor under the hands', plane: floor, parts: /^(hand|f\d\d)/, need: true }, { name: 'floor under the feet', plane: floor, parts: /^(foot|toes)/, need: true }],
       loads: () => [], handles: () => null,
-      update(t) { const fr = frameAt(t); rig.apply(fr.pose, CURL, hands); rig.root.position.set(...fr.root); rig.root.updateMatrixWorld(true); return fr.phase; },
+      update(t) { const fr = frameAt(t); rig.blades = fr.blades[0]; rig.apply(fr.pose, CURL, hands); rig.root.position.set(...fr.root); rig.root.updateMatrixWorld(true); return fr.phase; },
     };
   },
 };

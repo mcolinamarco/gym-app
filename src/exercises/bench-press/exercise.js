@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { handGrip } from '../../core/hand-grip.js';
 import '../../core/press-grip.js';
+import { blades } from '../../core/shoulder-blades.js';
 import { repLength, repDepth, sampleRep } from '../../core/motion.js';
 import { makeRdlBarbell } from '../romanian-deadlift/props.js';
 import { makeBenchH } from '../../core/props-barbell.js';
@@ -19,7 +20,7 @@ export default {
   curl: CURL, grip: GRIP, length: repLength(TEMPO), tempo: TEMPO,
   camera: { pos: [2.9, 1.75, 2.3], target: [0, 0.6, -0.1], minDistance: 0.8, orbit: { r: 3.8, y: 1.6, cz: -0.1 } },
   load: 'Barbell, one 450 mm plate per side',
-  prepareRig: rig => rig.smooth.from(45, 80),
+  prepareRig: rig => { rig.smooth.from(15, 40); blades(rig); rig.blades = PRESS.blades; },
   create(rig, material) {
     const bar = makeRdlBarbell(material), bench = makeBenchH(material, PRESS.benchTop, 0, PRESS.benchFront);
     const frameAt = t => { const d = repDepth(TEMPO, t); return { ...sampleRep(PRESS.frames, d.p, ['bar']), phase: d.phase }; };
