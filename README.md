@@ -40,6 +40,7 @@ No build step: it is a static site.
   The tables here were made from commit 71de3a3, which also has the older per-exercise solvers.
 - `tools/check-earlier.mjs <checkout> <exercise>` runs the arm and hand checks on an earlier version.
 - `tools/build-preview.mjs <folder>` builds a review page with every exercise and hand close-ups.
+- `tools/build-grid.mjs <folder> [ids to leave out]` builds a desktop review page with eight exercises moving at once.
 
 ## Adding an exercise
 

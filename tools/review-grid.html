@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#262624">
+<title>Exercises, eight at a time</title>
+<style>
+:root{color-scheme:dark;--bg:#262624;--ink:#E8E6DC;--mute:#A6A39A;--line:#3B3A36;--panel:#2E2D2A;--or:#D97757}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.bar{position:relative;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar button{min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.bar button:hover{background:var(--panel)}
+.bar button:disabled{color:#77756e;cursor:default;background:none}
+.bar button[aria-pressed=false]{color:var(--mute)}
+#where{min-width:9ch;text-align:center;font-variant-numeric:tabular-nums}
+.gap{flex:1}
+#scrub{flex:1 1 120px;accent-color:var(--or);height:44px}
+#grid{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+#grid.tall{grid-template-columns:repeat(2,minmax(0,1fr))}
+#grid.one{grid-template-columns:minmax(0,1fr)}
+.tile{position:relative;overflow:hidden;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;touch-action:none}
+.one .tile{border:0;cursor:grab}
+.tile button{position:absolute;left:0;top:0;max-width:100%;min-height:44px;padding:6px 10px;border:0;border-radius:0 0 10px 0;background:rgba(38,38,36,.8);color:var(--ink);font:inherit;font-weight:500;line-height:1.25;text-align:left;cursor:pointer}
+.tile button span{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.one .tile button{font-size:17px;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
+#err{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute);background:var(--bg)}
+@media(max-width:700px){.tile button{font-size:13px;padding:5px 8px}.grid .tile button span{display:none}.bar{padding:6px 8px;gap:6px}.bar button{padding:0 10px}}
+@media(max-height:480px){.bar{padding-block:2px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="app">
+  <div class="bar" id="many">
+    <button id="prev" aria-label="Previous 8 exercises">‹</button><span id="where" aria-live="polite"></span><button id="next" aria-label="Next 8 exercises">›</button>
+    <span class="gap"></span><button class="play">Pause</button><button class="rot" aria-pressed="true">Rotate</button>
+  </div>
+  <div class="bar" id="single" hidden>
+    <button id="back">‹ All 8</button><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Move through the rep"><button class="slow" aria-pressed="false">Slow</button><button class="play">Pause</button><button class="rot" aria-pressed="true">Rotate</button>
+  </div>
+  <div id="grid" class="grid"></div>
+</div>
+<div id="err" hidden>The 3D view couldn't start in this browser.</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

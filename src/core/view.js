@@ -5,10 +5,13 @@ import { buildStrokes } from './strokes.js';
 
 export const C = { bg: 0x262624, ink: 0xE8E6DC, fill: 0x4D4B46, or: 0xD97757, grid: 0x3A3935 };
 
+// opt.renderer: draw into part of a canvas shared by several views (call place() instead of size()); opt.strokes: line
+// data already built for another copy of the same body.
 export function createView(canvas, rig, opt = {}) {
   const PR = opt.pr || Math.min(devicePixelRatio, 2);
-  const R = new THREE.WebGLRenderer({ canvas, antialias: true });
-  R.setPixelRatio(PR); R.setClearColor(C.bg); R.autoClear = false;
+  const R = opt.renderer || new THREE.WebGLRenderer({ canvas, antialias: true });
+  if (!opt.renderer) R.setPixelRatio(PR);
+  R.setClearColor(C.bg); R.autoClear = false;
   const S = new THREE.Scene();
   S.add(new THREE.HemisphereLight(0xffffff, 0x202020, 1.1));
   const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(2, 4, 3); S.add(dl);
@@ -19,8 +22,8 @@ export function createView(canvas, rig, opt = {}) {
 
   // geometry attributes: muscle masks (6 x vec4), face flag, highlight
   const g = rig.geo, nv = rig.d.nv;
-  const SK = buildStrokes(rig, 12); SK.attrs.forEach((a, k) => g.setAttribute('aS' + k, new THREE.BufferAttribute(a, 4)));
-  console.log('strokes', SK.count, 'dropped', SK.dropped);
+  const SK = opt.strokes || buildStrokes(rig, 12); SK.attrs.forEach((a, k) => g.setAttribute('aS' + k, new THREE.BufferAttribute(a, 4)));
+  if (!opt.strokes) console.log('strokes', SK.count, 'dropped', SK.dropped);
   g.setAttribute('aFace', new THREE.BufferAttribute(Float32Array.from(rig.face), 1));
   const hi = new THREE.BufferAttribute(new Float32Array(nv), 1); g.setAttribute('aHi', hi);
 
@@ -79,12 +82,19 @@ if(e<0.01)discard;gl_FragColor=vec4(uInk,e);}`
     R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < 600 ? 42 : 32; cam.updateProjectionMatrix();
     R.getDrawingBufferSize(res); rt.setSize(res.x, res.y); edge.uniforms.uPx.value.set(PR * 0.85 / res.x, PR * 0.85 / res.y);
   }
+  // shared canvas: this view's rectangle, in CSS pixels from the canvas's bottom left
+  let box = null;
+  function place(x, y, w, h) {
+    const pr = R.getPixelRatio(), W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr));
+    box = [x, y, w, h]; cam.aspect = w / h; cam.updateProjectionMatrix();
+    rt.setSize(W, H); edge.uniforms.uPx.value.set(pr * 0.85 / W, pr * 0.85 / H);
+  }
   function render() {
     rig.root.updateMatrixWorld(true);
     R.setRenderTarget(rt); R.setClearColor(0x8080ff, 1000); R.clear();
     rig.mesh.material = pre; props.forEach(o => o.material = pre); grid.visible = false; R.render(S, cam);
     rig.mesh.material = body; props.forEach(o => o.material = propMat); grid.visible = true;
-    R.setRenderTarget(null); R.setClearColor(C.bg, 1); R.clear(); R.render(S, cam);
+    R.setRenderTarget(null); if (box) { R.setViewport(...box); R.setScissor(...box); R.setScissorTest(true); } R.setClearColor(C.bg, 1); R.clear(); R.render(S, cam);
     R.render(qs, qc);
   }
   function setHighlight(weights, amt = 0.75, pulse = 1) {
@@ -99,5 +109,9 @@ if(e<0.01)discard;gl_FragColor=vec4(uInk,e);}`
   const props = [];
   const propMat = new THREE.MeshToonMaterial({ color: 0x3E3D39, gradientMap: grad });
   function addProp(obj) { obj.traverse(o => { if (o.isMesh) { o.material = propMat; props.push(o); } }); }
-  return { R, S, cam, size, render, setHighlight, U, addProp, propMat };
+  function dispose() {
+    S.traverse(o => { if (o.geometry) o.geometry.dispose(); }); quad.geometry.dispose(); rig.skeleton.dispose();
+    for (const m of [body, pre, edge, propMat, ring.material, gh.material]) m.dispose(); grad.dispose(); rt.dispose(); if (!opt.renderer) R.dispose();
+  }
+  return { R, S, cam, size, place, render, setHighlight, U, addProp, propMat, strokes: SK, dispose };
 }
