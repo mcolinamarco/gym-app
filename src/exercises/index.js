@@ -54,4 +54,8 @@ export const EXERCISES = [
   { id: 'cable-overhead-extension', name: 'Overhead cable triceps extension', style: 'Rope, facing away', load: () => import('./cable-overhead-extension/exercise.js') },
   { id: 'chin-up', name: 'Chin-up', style: 'Underhand grip', load: () => import('./chin-up/exercise.js') },
   { id: 'plank', name: 'Plank', style: 'On the forearms', load: () => import('./plank/exercise.js') },
+  { id: 'preacher-curl', name: 'Preacher curl', style: 'EZ bar, seated', load: () => import('./preacher-curl/exercise.js') },
+  { id: 't-bar-row', name: 'T-bar row', style: 'Machine, no chest support', load: () => import('./t-bar-row/exercise.js') },
+  { id: 'dumbbell-shrug', name: 'Dumbbell shrug', style: 'Standing', load: () => import('./dumbbell-shrug/exercise.js') },
+  { id: 'dumbbell-reverse-fly', name: 'Dumbbell reverse fly', style: 'Bent over', load: () => import('./dumbbell-reverse-fly/exercise.js') },
 ];
