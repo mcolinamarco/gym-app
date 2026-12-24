@@ -24,9 +24,10 @@ export function solver(rig, gripName) {
     return b;
   }
   const minimal = (q, dir, to) => new Q().setFromUnitVectors(dir.clone().applyQuaternion(q), to.clone().normalize()).multiply(q);
-  function arm(s, p, chest) {
+  // near: a world rotation of the upper arm; p[0..2] are then small turns from it, which stay well behaved when the arm is level
+  function arm(s, p, chest, near) {
     const F = AF[s], k = s === 'L' ? 1 : -1, n = 'upperarm' + s;
-    const qu = chest.q.clone().multiply(N[par(n)].clone().invert()).multiply(new Q().setFromAxisAngle(X, p[0])).multiply(new Q().setFromAxisAngle(Z, k * p[1])).multiply(N[n]).multiply(new Q().setFromAxisAngle(F.u, k * p[2]));
+    const qu = near ? near.clone().multiply(new Q().setFromEuler(new THREE.Euler(p[0], p[1], p[2]))) : chest.q.clone().multiply(N[par(n)].clone().invert()).multiply(new Q().setFromAxisAngle(X, p[0])).multiply(new Q().setFromAxisAngle(Z, k * p[1])).multiply(N[n]).multiply(new Q().setFromAxisAngle(F.u, k * p[2]));
     const qf = qu.clone().multiply(new Q().setFromAxisAngle(F.hinge, p[3] - F.bend0)).multiply(new Q().setFromAxisAngle(F.f, k * p[4]));
     const qh = qf.clone().multiply(new Q().setFromAxisAngle(F.flexAx, p[5])).multiply(new Q().setFromAxisAngle(F.sideAx, p[6]));
     const S = rig.shoulderAt(s, F.u.clone().applyQuaternion(chest.q.clone().invert().multiply(qu))).applyMatrix4(chest.m), E = H('forearm' + s).clone().sub(H('upperarm' + s)).applyQuaternion(qu).add(S), W = H('hand' + s).clone().sub(H('forearm' + s)).applyQuaternion(qf).add(E);
@@ -44,15 +45,18 @@ export function solver(rig, gripName) {
   }
   // T: { c, ax } the handle's centre and direction, or { W, q } the wrist and hand rotation; elbow: wanted elbow position.
   // opt.along: how far (m, soft) the hand may slide along the handle; opt.elbowW, opt.wrist [lo, hi] deg, opt.calm, opt.twist, opt.side (deg), opt.sideW
+  // opt.axW: how far (deg, soft) the handle may turn from T.ax, for a rope that follows the hand
+  // opt.way: T.ax points from the index finger to the little finger, so the hand can't hold the handle the other way round
   function solveArm(s, chest, T, prev, opt = {}) {
-    const res = p => { const a = arm(s, p, chest), r = [], d = (v, w) => r.push(v.x / w, v.y / w, v.z / w);
+    const near = opt.near;
+    const res = p => { const a = arm(s, p, chest, near), r = [], d = (v, w) => r.push(v.x / w, v.y / w, v.z / w);
       if (T.q) { d(a.W.clone().sub(T.W), 0.0003); const e = T.q.clone().invert().multiply(a.qh); if (e.w < 0) e.set(-e.x, -e.y, -e.z, -e.w); d(new V(e.x, e.y, e.z).multiplyScalar(2), 0.3 * R); }
-      else { d(mark[s].c.clone().applyQuaternion(a.qh).add(a.W).sub(T.c), 0.0003); d(new V().crossVectors(mark[s].ax.clone().applyQuaternion(a.qh), T.ax), 0.1 * R); }
-      const [lo, hi] = opt.wrist ?? [-35, 35]; r.push(p[5] / R / (opt.wristW ?? 12), (p[6] / R - 3) / (opt.sideW ?? 8), soft(p[5] / R, lo, hi, 1), soft(p[6] / R, -12, opt.side ?? 24, 1), p[4] / R / 60, soft(p[4] / R, -75, 78, 1.5), soft(p[3] / R, 5, 145, 0.7), p[2] / R / 60);
+      else { const x = mark[s].ax.clone().applyQuaternion(a.qh); d(mark[s].c.clone().applyQuaternion(a.qh).add(a.W).sub(T.c), 0.0003); d(new V().crossVectors(x, T.ax), (opt.axW ?? 0.1) * R); if (opt.way) r.push(Math.min(0, x.dot(T.ax)) * 1000); }
+      const [lo, hi] = opt.wrist ?? [-35, 35]; r.push(p[5] / R / (opt.wristW ?? 12), (p[6] / R - 3) / (opt.sideW ?? 8), soft(p[5] / R, lo, hi, 1), soft(p[6] / R, opt.sideLo ?? -12, opt.side ?? 24, 1), p[4] / R / 60, soft(p[4] / R, -75, 78, 1.5), soft(p[3] / R, 5, 145, 0.7), near ? 0 : p[2] / R / 60);
       if (opt.twist) r.push(soft(twistAbout(new Q().setFromAxisAngle(AF[s].flexAx, p[5]).multiply(new Q().setFromAxisAngle(AF[s].sideAx, p[6])), AF[s].h) / R, -opt.twist, opt.twist, 0.5));
       if (T.E) d(a.E.clone().sub(T.E), opt.elbowW ?? 0.03); if (prev) for (let i = 0; i < 7; i++) r.push((p[i] - prev[i]) / R / (opt.calm ?? 40)); return r; };
     const starts = prev ? [prev] : []; if (!prev) for (const a of [-0.6, -1.2, -1.6]) for (const z of [0.3, 0.9]) for (const t of [-1, 0, 1]) for (const f of [-0.8, 0.8]) starts.push([a, z, t, 1.2, f, 0, 0]);
-    return starts.map(p => lm(res, p)).sort((a, b) => a.c - b.c)[0];
+    return { ...starts.map(p => lm(res, p)).sort((a, b) => a.c - b.c)[0], near };
   }
   // leg from the posed pelvis to an ankle position, knee toward `aim`, foot rotation qF
   const l1 = H('shinL').distanceTo(H('thighL')), l2 = H('footL').distanceTo(H('shinL'));
