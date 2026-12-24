@@ -58,4 +58,9 @@ export const EXERCISES = [
   { id: 't-bar-row', name: 'T-bar row', style: 'Machine, no chest support', load: () => import('./t-bar-row/exercise.js') },
   { id: 'dumbbell-shrug', name: 'Dumbbell shrug', style: 'Standing', load: () => import('./dumbbell-shrug/exercise.js') },
   { id: 'dumbbell-reverse-fly', name: 'Dumbbell reverse fly', style: 'Bent over', load: () => import('./dumbbell-reverse-fly/exercise.js') },
+  { id: 'cable-crunch', name: 'Cable crunch', style: 'Rope, kneeling', load: () => import('./cable-crunch/exercise.js') },
+  { id: 'hanging-leg-raise', name: 'Hanging leg raise', style: 'Knees slightly bent', load: () => import('./hanging-leg-raise/exercise.js') },
+  { id: 'crunch', name: 'Crunch', style: 'On the floor, arms crossed', load: () => import('./crunch/exercise.js') },
+  { id: 'straight-arm-pulldown', name: 'Straight-arm pulldown', style: 'Long bar', load: () => import('./straight-arm-pulldown/exercise.js') },
+  { id: 'cable-glute-kickback', name: 'Cable glute kickback', style: 'Ankle strap, right leg', load: () => import('./cable-glute-kickback/exercise.js') },
 ];

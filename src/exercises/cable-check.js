@@ -3,7 +3,7 @@
 // except against rope strands and handle straps (their first m.free pieces), which must not pass through the fingers.
 import * as THREE from 'three';
 export function extra(rig, inst, P) {
-  const out = {}, q = new THREE.Vector3(), l = new THREE.Vector3(), nv = rig.d.nv, box = new THREE.Box3(), hand = i => /^(hand|f\d\d)/.test(rig.names[rig.dom[i]]), c = Object.fromEntries(['L', 'R'].map(s => [s, new THREE.Vector3(...inst.handles(s).p)]));
+  const out = {}, q = new THREE.Vector3(), l = new THREE.Vector3(), nv = rig.d.nv, box = new THREE.Box3(), hand = i => /^(hand|f\d\d)/.test(rig.names[rig.dom[i]]), c = Object.fromEntries(['L', 'R'].map(s => [s, new THREE.Vector3(...(inst.handles(s)?.p ?? [0, -9, 0]))]));
   const own = i => hand(i) && Math.min(q.distanceTo(c.L), q.distanceTo(c.R)) < 0.09;
   for (const o of inst.placed) o.updateMatrixWorld(true);
   const meshes = []; for (const o of inst.placed) o.traverse(m => { if (m.isMesh) meshes.push(m); });
