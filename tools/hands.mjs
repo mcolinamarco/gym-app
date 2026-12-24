@@ -18,10 +18,11 @@ const THUMB = 60, STRETCH = 1.6;         // degrees; times its modelled length
 
 // a flat palm that carries weight on the floor with the forearm upright bends the wrist back about 90 deg, further than
 // it goes unloaded; an exercise that does this says so with create() returning  palmsLoaded: true
-const PALM_LOADED = [-95, 80];
+// and the floor turns the hand on the forearm: living wrists allow about 16 to 24 deg each way when turned from outside (Univ. New Mexico Orthop. Res. J. vol 6)
+const PALM_LOADED = [-95, 80], PALM_TWIST = [-16, 16];
 
 export function handChecks(rig, inst, id) {
-  const lim = inst.palmsLoaded ? { ...LIMITS, wristFlex: PALM_LOADED } : LIMITS;
+  const lim = inst.palmsLoaded ? { ...LIMITS, wristFlex: PALM_LOADED, wristTwist: PALM_TWIST } : LIMITS;
   const side = {}, nv = rig.d.nv, B = rig.d.pos, ix = rig.d.idx, name = i => rig.names[rig.dom[i]], H = n => rig.H[rig.bi[n]];
   for (const s of ['L', 'R']) {
     const own = [], back = [], tips = [], byBone = {}, edges = new Map();
