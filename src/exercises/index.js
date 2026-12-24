@@ -33,4 +33,9 @@ export const EXERCISES = [
   { id: 'leg-press', name: 'Leg press', style: '45-degree sled', load: () => import('./leg-press/exercise.js') },
   { id: 'lying-leg-curl', name: 'Lying leg curl', style: 'Machine, both legs', load: () => import('./lying-leg-curl/exercise.js') },
   { id: 'seated-leg-curl', name: 'Seated leg curl', style: 'Machine, both legs', load: () => import('./seated-leg-curl/exercise.js') },
+  { id: 'hip-thrust', name: 'Hip thrust', style: 'Barbell, back on a bench', load: () => import('./hip-thrust/exercise.js') },
+  { id: 'stiff-legged-deadlift', name: 'Stiff-legged deadlift', style: 'Barbell, from the floor each rep', load: () => import('./stiff-legged-deadlift/exercise.js') },
+  { id: 'walking-lunge', name: 'Walking lunge', style: 'Dumbbells at the sides', load: () => import('./walking-lunge/exercise.js') },
+  { id: 'front-squat', name: 'Front squat', style: 'Barbell, clean grip', load: () => import('./front-squat/exercise.js') },
+  { id: 'goblet-squat', name: 'Goblet squat', style: 'Kettlebell held by the horns', load: () => import('./goblet-squat/exercise.js') },
 ];
