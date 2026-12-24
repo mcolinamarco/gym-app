@@ -11,4 +11,5 @@ export const EXERCISES = [
   { id: 'bench-press', name: 'Bench press', style: 'Barbell', load: () => import('./bench-press/exercise.js') },
   { id: 'incline-dumbbell-press', name: 'Incline dumbbell press', style: '30° bench', load: () => import('./incline-dumbbell-press/exercise.js') },
   { id: 'dumbbell-press', name: 'Dumbbell chest press', style: 'Flat bench', load: () => import('./dumbbell-press/exercise.js') },
+  { id: 'push-up', name: 'Push-up', style: 'Bodyweight', load: () => import('./push-up/exercise.js') },
 ];

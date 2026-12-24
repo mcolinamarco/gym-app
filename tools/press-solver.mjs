@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Rig, decode } from '../src/core/rig.js';
 import { META, BODY } from '../src/core/body_c.js';
 import { gripMarker } from '../src/core/hand-grip.js';
-import { armFrame, armAngles } from '../src/core/anatomy.js';
+import { armFrame, armAngles, twistAbout } from '../src/core/anatomy.js';
 import { legAngles } from './legs.mjs';
 export const V = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, D = 180 / Math.PI, R = Math.PI / 180;
 const X = new V(1, 0, 0), Z = new V(0, 0, 1);
@@ -43,12 +43,13 @@ export function solver(rig, gripName) {
     return { p, c };
   }
   // T: { c, ax } the handle's centre and direction, or { W, q } the wrist and hand rotation; elbow: wanted elbow position.
-  // opt.along: how far (m, soft) the hand may slide along the handle; opt.elbowW, opt.wrist [lo, hi] deg, opt.calm
+  // opt.along: how far (m, soft) the hand may slide along the handle; opt.elbowW, opt.wrist [lo, hi] deg, opt.calm, opt.twist, opt.side (deg), opt.sideW
   function solveArm(s, chest, T, prev, opt = {}) {
     const res = p => { const a = arm(s, p, chest), r = [], d = (v, w) => r.push(v.x / w, v.y / w, v.z / w);
       if (T.q) { d(a.W.clone().sub(T.W), 0.0003); const e = T.q.clone().invert().multiply(a.qh); if (e.w < 0) e.set(-e.x, -e.y, -e.z, -e.w); d(new V(e.x, e.y, e.z).multiplyScalar(2), 0.3 * R); }
       else { d(mark[s].c.clone().applyQuaternion(a.qh).add(a.W).sub(T.c), 0.0003); d(new V().crossVectors(mark[s].ax.clone().applyQuaternion(a.qh), T.ax), 0.1 * R); }
-      const [lo, hi] = opt.wrist ?? [-35, 35]; r.push(p[5] / R / (opt.wristW ?? 12), (p[6] / R - 3) / 8, soft(p[5] / R, lo, hi, 1), soft(p[6] / R, -12, 24, 1), p[4] / R / 60, soft(p[4] / R, -75, 78, 1.5), soft(p[3] / R, 5, 145, 0.7), p[2] / R / 60);
+      const [lo, hi] = opt.wrist ?? [-35, 35]; r.push(p[5] / R / (opt.wristW ?? 12), (p[6] / R - 3) / (opt.sideW ?? 8), soft(p[5] / R, lo, hi, 1), soft(p[6] / R, -12, opt.side ?? 24, 1), p[4] / R / 60, soft(p[4] / R, -75, 78, 1.5), soft(p[3] / R, 5, 145, 0.7), p[2] / R / 60);
+      if (opt.twist) r.push(soft(twistAbout(new Q().setFromAxisAngle(AF[s].flexAx, p[5]).multiply(new Q().setFromAxisAngle(AF[s].sideAx, p[6])), AF[s].h) / R, -opt.twist, opt.twist, 0.5));
       if (T.E) d(a.E.clone().sub(T.E), opt.elbowW ?? 0.03); if (prev) for (let i = 0; i < 7; i++) r.push((p[i] - prev[i]) / R / (opt.calm ?? 40)); return r; };
     const starts = prev ? [prev] : []; if (!prev) for (const a of [-0.6, -1.2, -1.6]) for (const z of [0.3, 0.9]) for (const t of [-1, 0, 1]) for (const f of [-0.8, 0.8]) starts.push([a, z, t, 1.2, f, 0, 0]);
     return starts.map(p => lm(res, p)).sort((a, b) => a.c - b.c)[0];
