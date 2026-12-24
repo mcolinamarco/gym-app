@@ -16,7 +16,12 @@ export const LIMITS = { // degrees
 };
 const THUMB = 60, STRETCH = 1.6;         // degrees; times its modelled length
 
+// a flat palm that carries weight on the floor with the forearm upright bends the wrist back about 90 deg, further than
+// it goes unloaded; an exercise that does this says so with create() returning  palmsLoaded: true
+const PALM_LOADED = [-95, 80];
+
 export function handChecks(rig, inst, id) {
+  const lim = inst.palmsLoaded ? { ...LIMITS, wristFlex: PALM_LOADED } : LIMITS;
   const side = {}, nv = rig.d.nv, B = rig.d.pos, ix = rig.d.idx, name = i => rig.names[rig.dom[i]], H = n => rig.H[rig.bi[n]];
   for (const s of ['L', 'R']) {
     const own = [], back = [], tips = [], byBone = {}, edges = new Map();
@@ -41,7 +46,7 @@ export function handChecks(rig, inst, id) {
     const out = [];
     for (const s of ['L', 'R']) {
       const S = side[s], a = armAngles(rig, s, S.F), say = (k, v) => out.push([`${s} ${k}`, v]);
-      for (const k of ['elbow', 'offHinge', 'forearm', 'wristFlex', 'wristSide', 'wristTwist']) if (a[k] < LIMITS[k][0] || a[k] > LIMITS[k][1]) say(k, a[k]);
+      for (const k of ['elbow', 'offHinge', 'forearm', 'wristFlex', 'wristSide', 'wristTwist']) if (a[k] < lim[k][0] || a[k] > lim[k][1]) say(k, a[k]);
       for (let f = 1; f <= 5; f++) for (let j = f === 1 ? 2 : 1; j <= 3; j++) { // bend of this joint, + toward the pad (thumb: from its relaxed shape)
         const n = `f${f}${j}${s}`, prev = j > 1 ? `f${f}${j - 1}${s}` : null, q = rig.bones[rig.bi[n]].quaternion, d = S.dir[n].clone().applyQuaternion(q), base = prev ? S.dir[prev] : rig.restDir('hand' + s), up = prev ? S.pad[prev] : rig.palmNormal(s), b = f === 1 ? Math.atan2(d.dot(S.pad[n]), d.dot(S.dir[n])) * D : Math.atan2(d.dot(up), d.dot(base)) * D, L = f === 1 ? LIMITS.thumb : LIMITS.finger;
         if (b < L[0] || b > L[1]) say(f === 1 ? 'thumb bend' : 'finger bend', b); }

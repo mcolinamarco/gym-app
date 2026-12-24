@@ -46,7 +46,10 @@ the hands stay on their handles, and that the body is in balance: standing, seat
 from a bar, or pulled by a cable. It treats each pose as still, so it can't judge speed or effort.
 
 - Handle sizes with a solved grip: `bar28` (barbell, straight or lat bar, rope), `handle29`, `db32` (dumbbell, cable handle, pull-up bar).
-- Shading: besides `delt` and `trap` there are `deltf`, `delts`, `deltr` (front, side, rear shoulder) and `midback` (rhomboids, middle trapezius).
+- Shading: besides `delt` and `trap` there are `deltf`, `delts`, `deltr` (front, side, rear shoulder), `midback` (rhomboids, middle trapezius)
+  and `pecu` (upper chest).
+- Hands flat on the floor under load: return `palmsLoaded: true`, which allows the wrist to bend back 95 degrees.
+- Anything special to one exercise goes in `src/exercises/<id>/check.mjs` (`export const extra = (rig, inst, P, t) => [[fault, value]]`).
 
 ## Checks
 

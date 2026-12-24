@@ -4,6 +4,7 @@
 //        npm run check -- pogo-hops   (one exercise)
 // Optional: N=400 for more sample points (default 161 per loop).
 import * as THREE from 'three';
+import { existsSync } from 'fs';
 import { gripMarker } from '../src/core/hand-grip.js';
 import { Rig, decode } from '../src/core/rig.js';
 import { BENCH, insideDB } from '../src/core/props.js';
@@ -168,6 +169,8 @@ for (const entry of EXERCISES) {
     ctx.heelZ = h; ctx.toeZ = tz; ctx.midZ = (h + tz) / 2;
   }
   const shared = EXTRA[kind] ? null : contactCheck(rig, inst);
+  // an exercise may add its own check in src/exercises/<id>/check.mjs:  export const extra = (rig, inst, P, t) => [[fault, value], ...]
+  const ownFile = new URL(`../src/exercises/${ex.id}/check.mjs`, import.meta.url), own = shared && existsSync(ownFile) ? (await import(ownFile)).extra : null;
   const hands = handChecks(rig, inst, ex.id), faults = [];
   let bad = 0, self = 0, dbIn = 0, dbFloor = 9, floor = 9; const S = [];
   for (let j = 0; j < N; j++) {
@@ -179,7 +182,7 @@ for (const entry of EXERCISES) {
       if (q.dumbbell) { dbIn += q.dumbbell.bodyVertsInside; n += q.dumbbell.bodyVertsInside; dbFloor = Math.min(dbFloor, q.dumbbell.clearanceAboveFloorCm); } }
     // world position as shown on the page
     inst.update(t); const P = rig.skinned(); let my = 9; for (let i = 1; i < P.length; i += 3) my = Math.min(my, P[i]); floor = Math.min(floor, my);
-    const x = shared ? shared(P) : EXTRA[kind](rig, inst, P, W, t, ctx); n += x.problems; if (my < -0.001) n++;
+    const x = shared ? shared(P) : EXTRA[kind](rig, inst, P, W, t, ctx); if (own) for (const f of own(rig, inst, P, t)) { x.faults.push(f); x.problems++; } n += x.problems; if (my < -0.001) n++;
     const h = hands(P); if (j % 4 === 0) h.push(...shoulderFaults(rig, P)); faults.push(...h); n += h.length;
     S.push(x); if (n) { bad++; if (bad <= 3) console.log('   problem at', t.toFixed(3) + 's', JSON.stringify(x.faults ?? x)); }
   }
