@@ -9,7 +9,8 @@
 //   arms: { L, R }: { up: degrees raised from hanging, fwd: degrees forward of straight out to the side,
 //       to: direction the forearm bends toward, bend: elbow in degrees, palm: direction the palm faces, or turn: forearm
 //       turn in degrees (+ = palm down), flex, side: wrist in degrees, world: true if the directions are in the room instead of the chest,
-//       hand: { at, palm, fingers } to put the hand somewhere fixed instead (at: hand bone origin) }
+//       hand: { at, palm, fingers } to put the hand somewhere fixed instead (at: hand bone origin;
+//       down, forward: which directions of the hand itself those are, if not the palm and the fingers) }
 //   x points to the body's left; directions for the right arm are given as if it were the left one.
 import * as THREE from 'three';
 import { Rig, decode } from '../src/core/rig.js';
@@ -29,14 +30,15 @@ export function solveRep({ K = 41, grip = {}, curl = 0.55, prepareRig, frame }) 
   const rig = new Rig(META, decode(META, BODY)); prepareRig?.(rig);
   const N = rig.neutral, H = n => rig.H[rig.bi[n]], par = n => rig.names[rig.parent[rig.bi[n]]], F = { L: armFrame(rig, 'L'), R: armFrame(rig, 'R') };
   const channels = (n, q, qp, prev) => { // as in fit-body.mjs: { x, z, tw } that turn bone n to q, given its parent's turn
-    const W = N[par(n)].clone().multiply(qp.clone().invert()).multiply(q).multiply(N[n].clone().invert()), d = rig.restDir(n).applyQuaternion(N[n]), t = d.clone().applyQuaternion(W), r = Math.hypot(d.x, d.y), best = [], a0 = Math.atan2(d.y, d.x), c = Math.acos(Math.max(-1, Math.min(1, t.x / r))), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const W = N[par(n)].clone().multiply(qp.clone().invert()).multiply(q).multiply(N[n].clone().invert()), d = rig.restDir(n).applyQuaternion(N[n]), t = d.clone().applyQuaternion(W), r = Math.hypot(d.x, d.y), best = [], over = Math.abs(t.x / r) > 1 ? Math.acos(1 / Math.abs(t.x / r)) / R : 0, a0 = Math.atan2(d.y, d.x), c = Math.acos(Math.max(-1, Math.min(1, t.x / r))), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     for (const k of [1, -1]) { const z = wrap(k * c - a0), dz = d.clone().applyAxisAngle(Z, z), x = wrap(Math.atan2(t.z, t.y) - Math.atan2(dz.z, dz.y)), S = new Q().setFromAxisAngle(X, x).multiply(new Q().setFromAxisAngle(Z, z)), e = S.invert().multiply(W); best.push({ x, z, tw: wrap(2 * Math.atan2(e.x * d.x + e.y * d.y + e.z * d.z, e.w)) }); }
+    if (over > (report.miss?.[1] ?? 0.05)) report.miss = [n, over]; // the channels can't turn this bone that far sideways
     const cost = b => prev ? Math.abs(wrap(b.x - prev.x)) + Math.abs(wrap(b.z - prev.z)) + Math.abs(wrap(b.tw - prev.tw)) : Math.abs(b.x) + Math.abs(b.z), b = best.sort((a, b) => cost(a) - cost(b))[0];
     if (prev) for (const k of ['x', 'z', 'tw']) while (Math.abs(b[k] - prev[k]) > Math.PI) b[k] += b[k] < prev[k] ? 2 * Math.PI : -2 * Math.PI;
     return b; };
   const basis = (x, y) => { const a = x.clone().normalize(), b = y.clone().addScaledVector(a, -y.dot(a)).normalize(); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, b, new V().crossVectors(a, b))); };
   const turnTo = (a1, b1, a2, b2) => basis(a2, b2).multiply(basis(a1, b1).invert());      // rotation taking directions a1, b1 to a2, b2
-  const frames = [], report = { ang: {}, reach: 0 }; let prev = null;
+  const lastTurn = {}, frames = [], report = { ang: {}, reach: 0 }; let prev = null;
   for (let k = 0; k < K; k++) {
     const p = k / (K - 1), f = frame(p), pose = structuredClone(f.trunk || {}); if (!pose.hips) pose.hips = {};
     rig.apply(pose, curl, grip); const root = vec(f.pelvis).sub(rig.bones[0].getWorldPosition(new V())); rig.root.position.copy(root); rig.root.updateMatrixWorld(true);
@@ -55,9 +57,11 @@ export function solveRep({ K = 41, grip = {}, curl = 0.55, prepareRig, frame }) 
       if (a.hand) { // fixed hand: shoulder and hand are known, the elbow lies on a circle; "to" says which way it points
         const at = vec(a.hand.at), lu = H('forearm' + s).distanceTo(H('upperarm' + s)), lf = H('hand' + s).distanceTo(H('forearm' + s)); let S = H('upperarm' + s).clone().applyMatrix4(cm), u;
         for (let it = 0; it < 30; it++) { const d = at.clone().sub(S), L = Math.min(d.length(), (lu + lf) * 0.9998); report.reach = it === 29 ? Math.max(report.reach, d.length() - L) : report.reach; d.normalize(); const c = (lu * lu - lf * lf + L * L) / (2 * L), hg = Math.sqrt(Math.max(0, lu * lu - c * c)), e = vec(a.elbow); e.x *= m; e.addScaledVector(d, -e.dot(d)).normalize(); const E = S.clone().addScaledVector(d, c).addScaledVector(e, hg); u = E.clone().sub(S).normalize(); const fo = at.clone().sub(E).normalize(); [qu, qf] = bones(u, fo, u.angleTo(fo) / R); S = rig.shoulderAt(s, u.clone().applyQuaternion(qc.clone().invert())).applyMatrix4(cm); }
-        const fin = vec(a.hand.fingers), pal = vec(a.hand.palm); fin.x *= m; pal.x *= m; qw = turnTo(G.pn, G.h, pal, fin);
-        // turn the forearm as far as leaves the wrist untwisted
-        let b = [9, 0]; for (let t = -85; t <= 85; t += 0.25) { const q = qf.clone().multiply(new Q().setFromAxisAngle(G.f, m * -t * R * -G.pron * m)), rel = q.clone().invert().multiply(qw), tw = Math.abs(2 * Math.atan2(rel.x * G.h.x + rel.y * G.h.y + rel.z * G.h.z, rel.w)); const v = Math.min(tw, 2 * Math.PI - tw); if (v < b[0]) b = [v, t]; } qf.multiply(new Q().setFromAxisAngle(G.f, b[1] * R * G.pron)); report.twist = Math.max(report.twist ?? 0, b[0] / R);
+        const fin = vec(a.hand.fingers), pal = vec(a.hand.palm); fin.x *= m; pal.x *= m; qw = turnTo(a.hand.down ? new V(...a.hand.down) : G.pn, a.hand.forward ? new V(...a.hand.forward) : G.h, pal, fin);
+        // turn the forearm as far as leaves the wrist untwisted, or as near to that as the hand's channels can still reach (sideways() <= 1)
+        const wx = N['hand' + s], dh = rig.restDir('hand' + s).applyQuaternion(wx), rh = Math.hypot(dh.x, dh.y), sideways = q => Math.abs(dh.clone().applyQuaternion(N['forearm' + s].clone().multiply(q.clone().invert()).multiply(qw).multiply(wx.clone().invert())).x) / rh;
+        let b = [9, 0], c = 99; for (let t = -85; t <= 85; t += 0.05) { const q = qf.clone().multiply(new Q().setFromAxisAngle(G.f, t * R * G.pron)), rel = q.clone().invert().multiply(qw), tw = Math.abs(2 * Math.atan2(rel.x * G.h.x + rel.y * G.h.y + rel.z * G.h.z, rel.w)), v = Math.min(tw, 2 * Math.PI - tw), k0 = v + (lastTurn[s] === undefined ? 0 : Math.abs(t - lastTurn[s]) * R * 0.6); if (k0 < c && sideways(q) <= 1) { c = k0; b = [v, t]; } } lastTurn[s] = b[1];
+        qf.multiply(new Q().setFromAxisAngle(G.f, b[1] * R * G.pron)); report.twist = Math.max(report.twist ?? 0, b[0] / R);
       } else {
         const e = a.up * R, z = a.fwd * R, u = dir([Math.sin(e) * Math.cos(z), -Math.cos(e), Math.sin(e) * Math.sin(z)]).normalize(); [qu, qf] = bones(u, dir(a.to), a.bend);
         const turned = t => qf.clone().multiply(new Q().setFromAxisAngle(G.f, t * R * G.pron)); let t = a.turn;
@@ -72,4 +76,4 @@ export function solveRep({ K = 41, grip = {}, curl = 0.55, prepareRig, frame }) 
 }
 const round = x => typeof x === 'number' ? +x.toFixed(5) : Array.isArray(x) ? x.map(round) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k, v]) => !(['x', 'z', 'tw'].includes(k) && Math.abs(v) < 5e-6)).map(([k, v]) => [k, round(v)])) : x;
 export const tableText = (name, extra, frames, how) => `// ${how}\nexport const ${name} = ${JSON.stringify({ ...extra, frames: frames.map(round) })};\n`;
-export function say(id, { report: r }) { const span = a => `${Math.min(...a).toFixed(0)}..${Math.max(...a).toFixed(0)}`; console.log(id, '| out of reach', (r.reach * 1000).toFixed(1), 'mm | knees', span(r.knee.L), span(r.knee.R), r.twist ? '| wrist twist left ' + r.twist.toFixed(1) : ''); console.log('  ' + Object.entries(r.ang).filter(([k]) => !/wristTwist/.test(k)).map(([k, v]) => k + ' ' + span(v)).join(' | ')); }
+export function say(id, { report: r }) { const span = a => `${Math.min(...a).toFixed(0)}..${Math.max(...a).toFixed(0)}`; console.log(id, '| out of reach', (r.reach * 1000).toFixed(1), 'mm | knees', span(r.knee.L), span(r.knee.R), r.miss ? `| ${r.miss[0]} cannot be turned that way (${r.miss[1].toFixed(1)} deg off)` : '', r.twist ? '| wrist twist left ' + r.twist.toFixed(1) : ''); console.log('  ' + Object.entries(r.ang).filter(([k]) => !/wristTwist/.test(k)).map(([k, v]) => k + ' ' + span(v)).join(' | ')); }
