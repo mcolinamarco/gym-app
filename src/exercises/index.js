@@ -8,4 +8,8 @@ export const EXERCISES = [
   { id: 'standing-calf-raise', name: 'Standing calf raise', style: 'Single leg, dumbbell', load: () => import('./standing-calf-raise/exercise.js') },
   { id: 'romanian-deadlift', name: 'Romanian deadlift', style: 'Barbell, both legs', load: () => import('./romanian-deadlift/exercise.js') },
   { id: 'trap-bar-deadlift', name: 'Trap bar deadlift', style: 'Low handles', load: () => import('./trap-bar-deadlift/exercise.js') },
+  { id: 'bench-press', name: 'Bench press', style: 'Barbell', load: () => import('./bench-press/exercise.js') },
+  { id: 'incline-dumbbell-press', name: 'Incline dumbbell press', style: '30° bench', load: () => import('./incline-dumbbell-press/exercise.js') },
+  { id: 'dumbbell-press', name: 'Dumbbell chest press', style: 'Flat bench', load: () => import('./dumbbell-press/exercise.js') },
+  { id: 'push-up', name: 'Push-up', style: 'Bodyweight', load: () => import('./push-up/exercise.js') },
 ];
