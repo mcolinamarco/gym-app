@@ -13,6 +13,8 @@ const shoulder = (chest, dir) => rig.shoulderAt('L', new V(...dir).normalize()).
 export const RACK = [0, 1.542, 0.1078];   // bar on the front of the shoulders, against the base of the neck (modelled coordinates)
 export const BLADES = -18;   // shoulder blades spread, which brings the shoulders forward under the bar (judgement)
 export const KB = { hs: 0.066, R: 0.1, tilt: 42 };
+const BACK = [0, 1.541, -0.0672];   // bar on the upper back, as in the squat (tools/standing/lifts.mjs)
+export const RAIL = { tilt: 7, y: 1.45, z: -0.15 };   // Smith machine: rail slope, and the bar's place at the top, z from mid-foot (m)
 export const LIFTS = {
   // Lead: RP "Front Squat" 2.6-5.5 s (front three-quarter: depth, stance, upright trunk, grip, elbows). Side view, angles only: Jayd Harrison 75-80 s.
   'front-squat': { stance: 0.36, toeOut: 25, load: 0.5, grip: 'bar28', gripX: 0.31, blades: BLADES,
@@ -31,5 +33,19 @@ export const LIFTS = {
     pose: track({ lean: [[0, 89.9], [.2, 73], [.45, 45], [.7, 23], [.88, 7], [1, -2]], knee: [[0, 47], [.2, 38], [.45, 26], [.7, 15], [1, 5]], neck: [[0, -14], [1, 0]], head: [[0, -10], [1, 0]] }),
     over: () => -0.01, barZ: smooth([[0, .012], [.1, .012], [.35, .0172], [.5, .018], [.65, .0215], [.8, .0365], [1, .061]]),
     weight(p, { chest, cfg }) { const S = shoulder(chest, [.1, -1, 0]), z = cfg.mid + cfg.barZ(p), r = cfg.reach ?? .668, bar = new V(0, S.y - Math.sqrt(r * r - (S.x - cfg.gripX) ** 2 - (S.z - z) ** 2), z); return { bar, T: onBar(bar, cfg.gripX) }; },
+    arms: () => ({ wrist: 0, bend: [2, 9], flexW: 5, fore: 30, foreW: 12 }) },
+  // Batch 51-75 (sources: batch-51-75/squat-hinge/SOURCES.md).
+  // Lead: E3 Rehab "Smith Machine Squat" 1.3-4.4 s (front three-quarter, angles from MediaPipe's 3D landmarks). The bar can only slide
+  // along the rails (rail.tilt deg from upright, down = forward), so the hips go where that puts the bar, not where the body balances freely.
+  'smith-squat': { stance: 0.34, toeOut: 22, load: 0.6, gripX: 0.37, grip: 'bar28', table: { rail: RAIL },
+    pose: track({ lean: [[0, 1], [.2, 6], [.45, 13], [.7, 18], [1, 20]], knee: [[0, 5], [1, 121]], neck: [[0, 0], [1, -6]], head: [[0, 0], [1, -6]] }),
+    aim: (w, cfg) => w.bar.z - (cfg.mid + RAIL.z + (RAIL.y - w.bar.y) * Math.tan(RAIL.tilt * D)),
+    weight(p, { chest, cfg }) { const bar = new V(...BACK).applyMatrix4(chest.m).setX(0); return { bar, T: onBar(bar, cfg.gripX) }; },
+    arms: () => ({ wrist: 0, flexW: 12, bend: [10, 150], side: [-19, 30], sideW: .3, axisTol: 1, elbow: [.27, -.95, -.1], elbowFrame: 'chest', elbowW: .15, starts: [[-.1, 0, -2.2, 2.4, -.6, .3, -.3]] }) },
+  // p = 0 is the bar on the floor. Lead: Barbell Logic "Gym Shorts: Sumo Deadlift", side view 29.25-31.75 s, front view 19.75-23 s.
+  'sumo-deadlift': { stance: 0.58, toeOut: 42, kneeOut: -14, load: 0.8, grip: 'bar28', gripX: 0.225,
+    pose: track({ lean: [[0, 53], [.25, 50], [.5, 42], [.7, 29], [.86, 13], [1, -3]], knee: [[0, 93.5], [.25, 73], [.5, 52], [.7, 34], [.86, 17], [1, 4]], neck: [[0, -14], [1, 0]], head: [[0, -12], [1, 0]] }),
+    over: () => -0.01, barZ: smooth([[0, .034], [.125, .038], [.25, .039], [.375, .042], [.5, .05], [.625, .049], [.75, .042], [.875, .052], [1, .071]], .1),
+    weight(p, { chest, cfg }) { const S = shoulder(chest, [.05, -1, 0]), z = cfg.mid + cfg.barZ(p), r = cfg.reach ?? .668, bar = new V(0, S.y - Math.sqrt(r * r - (S.x - cfg.gripX) ** 2 - (S.z - z) ** 2), z); return { bar, T: onBar(bar, cfg.gripX) }; },
     arms: () => ({ wrist: 0, bend: [2, 9], flexW: 5, fore: 30, foreW: 12 }) },
 };

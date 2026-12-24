@@ -17,6 +17,7 @@ export function armsTo(T, chest, h, prevP, prev) {
     out['upperarm' + s] = channels('upperarm' + s, a.qu, chest.q, prev?.['upperarm' + s]); out['forearm' + s] = channels('forearm' + s, a.qf, a.qu, prev?.['forearm' + s]); out['hand' + s] = channels('hand' + s, a.qh, a.qf, prev?.['hand' + s]); }
   return { arms: out, P };
 }
+// cfg.aim(weight, cfg): metres the weight is off its track; replaces balance for a guided bar
 // cfg.weight(p, ctx) -> { bar: Vector3 (centre of the weight), T: { L, R }, ... } ; everything but T is stored in the frame
 export function stand(cfg) {
   useGrip(cfg.grip); if (cfg.blades) { blades(rig); rig.blades = cfg.blades; } const F = feet(cfg), K = cfg.frames ?? 41, frames = [], log = [];
@@ -25,7 +26,7 @@ export function stand(cfg) {
   let prev = null, prevP = null, swing = 0.02;
   for (let k = 0; k < K; k++) {
     const p = k / (K - 1), g = cfg.pose(p), h = cfg.arms(p); let arms = prev ? Object.fromEntries(Object.entries(prev).filter(([n]) => /^(upperarm|forearm|hand)/.test(n))) : {}, out, w, sol = { P: prevP };
-    const pass = sw => { out = body(g, sw, F, cfg, prev, arms); const chest = chestNow(); w = cfg.weight(p, { chest, cfg, rig, out }); sol = armsTo(w.T, chest, h, sol.P, prev); arms = sol.arms; out = body(g, sw, F, cfg, prev, arms); return com(skinPoints(), w.bar, cfg.load).z - (cfg.mid + (cfg.over?.(p) ?? 0)); };
+    const pass = sw => { out = body(g, sw, F, cfg, prev, arms); const chest = chestNow(); w = cfg.weight(p, { chest, cfg, rig, out }); sol = armsTo(w.T, chest, h, sol.P, prev); arms = sol.arms; out = body(g, sw, F, cfg, prev, arms); if (cfg.aim) return cfg.aim(w, cfg); return com(skinPoints(), w.bar, cfg.load).z - (cfg.mid + (cfg.over?.(p) ?? 0)); };
     let a = swing, fa = pass(a), b = a + 0.02, fb = pass(b); for (let i = 0; i < 10 && Math.abs(fb) > 1e-4; i++) { const n = b - fb * (b - a) / (fb - fa || 1e-9); a = b; fa = fb; b = n; fb = pass(b); }
     swing = b; prev = out.pose; prevP = sol.P; const an = armAngles(rig, 'L', AF), { T, ...keep } = w, S = rig.bones[rig.bi.upperarmL].getWorldPosition(new V()), E = rig.bones[rig.bi.forearmL].getWorldPosition(new V());
     frames.push({ pose: out.pose, root: out.root.toArray(), ...Object.fromEntries(Object.entries(keep).map(([n, v]) => [n, v.isVector3 ? v.toArray() : v])) });

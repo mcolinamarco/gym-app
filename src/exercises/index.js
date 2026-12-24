@@ -58,4 +58,10 @@ export const EXERCISES = [
   { id: 't-bar-row', name: 'T-bar row', style: 'Machine, no chest support', load: () => import('./t-bar-row/exercise.js') },
   { id: 'dumbbell-shrug', name: 'Dumbbell shrug', style: 'Standing', load: () => import('./dumbbell-shrug/exercise.js') },
   { id: 'dumbbell-reverse-fly', name: 'Dumbbell reverse fly', style: 'Bent over', load: () => import('./dumbbell-reverse-fly/exercise.js') },
+  { id: 'smith-squat', name: 'Smith machine squat', style: 'Bar on the upper back', load: () => import('./smith-squat/exercise.js') },
+  { id: 'sumo-deadlift', name: 'Sumo deadlift', style: 'Barbell, wide stance', load: () => import('./sumo-deadlift/exercise.js') },
+  { id: 'back-extension', name: 'Back extension', style: '45-degree bench, body weight', load: () => import('./back-extension/exercise.js') },
+  { id: 'glute-bridge', name: 'Glute bridge', style: 'On the floor, body weight', load: () => import('./glute-bridge/exercise.js') },
+  { id: 'step-up', name: 'Step-up', style: 'Dumbbells at the sides', load: () => import('./step-up/exercise.js') },
+  { id: 'reverse-lunge', name: 'Reverse lunge', style: 'Dumbbells, alternating legs', load: () => import('./reverse-lunge/exercise.js') },
 ];
