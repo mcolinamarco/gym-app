@@ -9,9 +9,9 @@ import { blades } from '../src/core/shoulder-blades.js';
 import { BAR } from '../src/core/props-barbell.js';
 const rig = makeRig(), S = solver(rig, 'bar28press'), grip = handGrip('bar28press'), CURL = 0.55, K = 41, BENCH = 0.43;
 blades(rig); rig.smooth.from(15, 40); rig.blades = 15; // blades squeezed together (Nippard cue), by as much as the body allows without the arm entering the chest
-const GRIP = 0.35, TOUCH_Y = 1.285;                       // half grip width: 1.5 x shoulder width; height on the standing body where the bar touches
+const GRIP = 0.35, TOUCH_Y = 1.25;                       // half grip width: 1.5 x shoulder width; height on the standing body where the bar touches
 const ids = { but: part(rig, /^hips$/), back: part(rig, /^(chest|spine)$/), head: part(rig, /^head$/), foot: part(rig, /^(foot|toes)L$/) };
-const CHEST = -106 * R, HIPS = -74 * R;                  // how far the rib cage and pelvis lean back from upright: a modest arch (judgement, as in the side-on shot)
+const CHEST = -110 * R, HIPS = -72 * R;                  // how far the rib cage and pelvis lean back from upright: a modest arch (judgement, as in the side-on shot)
 const trunk = (sp, hd) => ({ hips: { x: HIPS }, spine: { x: sp - HIPS }, chest: { x: CHEST - sp }, neck: { x: hd * .5 }, head: { x: hd * .5 } }); // the pose holds each angle relative to the part below
 const lay = p => { rig.apply(p, CURL, grip); return rig.skinned(); };
 // an arched back: seat, shoulder blades and head all rest on the pad
