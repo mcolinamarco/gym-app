@@ -9,4 +9,5 @@ export const EXERCISES = [
   { id: 'romanian-deadlift', name: 'Romanian deadlift', style: 'Barbell, both legs', load: () => import('./romanian-deadlift/exercise.js') },
   { id: 'trap-bar-deadlift', name: 'Trap bar deadlift', style: 'Low handles', load: () => import('./trap-bar-deadlift/exercise.js') },
   { id: 'squat', name: 'Squat', style: 'Barbell, high bar', load: () => import('./squat/exercise.js') },
+  { id: 'deadlift', name: 'Deadlift', style: 'Barbell, conventional', load: () => import('./deadlift/exercise.js') },
 ];
