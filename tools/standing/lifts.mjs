@@ -42,7 +42,28 @@ const UP_SIDE = smooth([[0, 2], [.25, 14], [.5, 25], [.75, 28], [1, 28.5]]);
 const UP_FORE = smooth([[0, 14], [.5, -18], [1, -50]]);
 const upDir = p => { const u = UP(p) * D2R, f = UP_FWD(p) * D2R; return new V(Math.sin(u) * Math.cos(f), -Math.cos(u), Math.sin(u) * Math.sin(f)); };
 const PULLED = (p, { chest, cfg }) => { const d = upDir(p), E = shoulder(chest, d.clone().applyQuaternion(chest.q.clone().invert())).addScaledVector(d, UPPER), z = cfg.mid + cfg.barZ(p), L = toBar('bar28') - .006; return new V(0, E.y - Math.sqrt(Math.max(0, L * L - (E.x - cfg.gripX) ** 2 - (E.z - z) ** 2)), z); };
+// Pendlay row: from the floor each rep, so the first pose has the arms straight and the bar at plate height
+const PEND = smooth([[0, -12], [.3, -23], [.6, -54], [1, -95]]), PEND_FORE = smooth([[0, -9], [.3, 2], [.6, 11], [1, 10]]), PEND_OUT = smooth([[0, .16], [.35, .27], [1, .38]]);
+// reverse curl: the elbows stay by the ribs (Horton Barbell); palms down
+const REV = smooth([[0, 4], [1, 8]]), REV_BEND = smooth([[0, 14.5], [1, 122]]), REV_OUT = () => .24;
 export const LIFTS = {
+  // Batch 76-100 (sources: batch-76-100/barbell/SOURCES.md).
+  // p = 0 is the bar on the floor. Lead: E3 Rehab "Pendlay Row" 5.0-6.05 s (front three-quarter, MediaPipe 3D); side view, angles only: Lindsey Stroker 10.6-12.1 s.
+  'pendlay-row': { stance: 0.32, toeOut: 15, load: 0.45, gripX: 0.33,
+    pose: track({ lean: [[0, 87.4], [.3, 78], [.6, 66], [1, 57]], knee: [[0, 53], [.3, 42], [.6, 29], [1, 23]], neck: [[0, -14], [1, -14]], head: [[0, -8], [1, -8]] }, smooth),
+    bar: byArms(PEND, PEND_FORE, PEND_OUT), arms: p => ({ bend: [3, 140], flexW: 8, ...elbowAt(PEND, PEND_OUT)(p) }) },
+  // Lead: Champion PT "Barbell Good Morning" 43.9-46.9 s (true side view); stance and hands: Barbell Logic "Good Morning: Gym Shorts" 13-25 s.
+  'good-morning': { stance: 0.34, toeOut: 15, load: 0.35, gripX: 0.37,
+    pose: track({ lean: [[0, 3], [.2, 18], [.47, 36], [.62, 46], [.83, 60], [1, 71]], knee: [[0, 6], [.2, 19], [.47, 34], [.62, 40], [1, 50]], neck: [[0, 0], [1, -12]], head: [[0, 0], [1, -8]] }, smooth),
+    over: () => -0.01, bar: onChest(BACK), arms: { wrist: 0, flexW: 12, bend: [10, 150], side: [-19, 30], sideW: .3, axisTol: 1, elbow: [.27, -.95, -.1], elbowFrame: 'chest', elbowW: .15, starts: [[-.1, 0, -2.2, 2.4, -.6, .3, -.3]] } },
+  // p = 0 is the bar on the pins, 3-4 in below the kneecap. Lead: Barbell Logic "Gym Shorts: The Rack Pull", side view 31-36 s, front view 18.9-22.8 s; T Nation 1.4-5.1 s, angles only.
+  'rack-pull': { stance: 0.27, toeOut: 10, load: 0.8, gripX: 0.285,
+    pose: track({ lean: [[0, 61], [.3, 46.5], [.6, 26], [.85, 6], [1, -3]], knee: [[0, 47], [.3, 33.5], [.6, 19], [1, 3]], neck: [[0, -12], [1, 0]], head: [[0, -8], [1, 0]] }, smooth),
+    over: p => -0.012 * p, barZ: smooth([[0, .0385], [.1, .0425], [.2, .039], [.3, .029], [.4, .0215], [.5, .0205], [.6, .024], [.7, .031], [.85, .043], [1, .055]], .08), bar: hang(0.66, 0.285), arms: { wrist: 0, bend: [2, 9], flexW: 5, fore: 30, foreW: 12 } },
+  // Technique, grip width and tempo: Horton Barbell "Reverse Curls" 1.0-3.0 s; side view, angles only: LLL Exercise Library 9.4-13.3 s.
+  'reverse-curl': { stance: 0.30, toeOut: 15, load: 0.2, gripX: 0.24, prepareRig: rig => rig.smooth.from(45, 80),
+    pose: track({ lean: [[0, -2], [1, -2]], knee: [[0, 5], [1, 5]] }), over: () => -0.01,
+    bar: byArms(REV, p => REV(p) + REV_BEND(p), REV_OUT), arms: p => ({ wrist: 0, flexW: 8, bend: [3, 146], ...elbowAt(REV, REV_OUT, .015)(p) }) },
   // Arm path: Scott Herman "Close-Grip EZ-Bar Curl" side view 0:34-0:42, marked by hand; grip and tempo: his "Inside-Grip Bicep Curl
   // With E-Z Bar" 1:00-1:08; feet: Horton Barbell. The upper arm moves less than in the video (10 to about 33 there): see exercise.js.
   'ez-bar-curl': { stance: 0.30, toeOut: 14, load: 0.25, gripX: GRIP_X, prepareRig: rig => rig.smooth.from(45, 80),

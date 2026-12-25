@@ -86,7 +86,7 @@ const footV = [...Array(rig.d.nv).keys()].filter(i => /^(foot|toes)L$/.test(rig.
 
 // one pose: g = { lean, knee, hipsTilt?, spine?, chest?, neck?, head? } (degrees), swing = where the hips are (radians the hip-ankle line leans back)
 export function body(g, swing, F, cfg, prev, arms = {}) {
-  const pose = { hips: { x: (g.lean - (g.bend ?? 0)) * R }, spine: { x: (g.bend ?? 0) * R / 2 }, chest: { x: (g.bend ?? 0) * R / 2 }, neck: { x: (g.neck ?? 0) * R }, head: { x: (g.head ?? 0) * R }, ...(g.shoulders ? { shoulders: { x: g.shoulders * R } } : {}), ...arms };
+  const pose = { hips: { x: (g.lean - (g.bend ?? 0)) * R }, spine: { x: (g.bend ?? 0) * R / 2 }, chest: { x: (g.bend ?? 0) * R / 2 }, neck: { x: (g.neck ?? 0) * R }, head: { x: (g.head ?? 0) * R }, ...(g.shoulders || g.blades ? { shoulders: { x: (g.shoulders ?? 0) * R, z: (g.blades ?? 0) * R } } : {}), ...arms };
   const qh = new Q().setFromAxisAngle(X, pose.hips.x), hipOff = s => H('thigh' + s).clone().sub(H('hips')).applyQuaternion(qh);
   const K = g.knee * R, L = Math.sqrt(L1 * L1 + L2 * L2 + 2 * L1 * L2 * Math.cos(K)), dx = Math.abs(F.L.at.x) - Math.abs(hipOff('L').x), Lf = Math.sqrt(L * L - dx * dx);
   const hy = F.L.at.y + Lf * Math.cos(swing), hz = F.L.at.z - Lf * Math.sin(swing), root = new V(0, hy, hz).sub(new V(0, hipOff('L').y, hipOff('L').z)); // where the pelvis bone sits

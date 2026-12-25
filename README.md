@@ -61,6 +61,10 @@ from a bar, or pulled by a cable. It treats each pose as still, so it can't judg
 - `tools/fit-bench-curls.mjs` makes the incline and concentration curl tables; `tools/standing/run.mjs <id>` makes the EZ-bar curl,
   barbell shrug and upright row, like the other standing lifts (settings in `tools/standing/lifts.mjs`).
 
+- `tools/standing/run.mjs <id>` also makes the Pendlay row, good morning, rack pull and reverse curl. The push press and the barbell lunge go
+  up and down differently, so `tools/standing/push-press.mjs` and `barbell-lunge.mjs` make tables evenly spaced in time (`table.seconds`),
+  which `standingLift` plays with `phases` instead of `tempo`. The kink check skips exercises without a tempo.
+
 ## Checks
 
 ```

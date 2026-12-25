@@ -1,7 +1,9 @@
 // Shared by the standing barbell lifts (squat, deadlift, overhead press, row, curl): both feet planted, one Olympic
 // barbell in both hands. Each lift supplies its table (tools/standing/run.mjs), tempo, plates, muscles and text.
+// A lift whose way up differs from its way down (push press, forward lunge) has a table evenly spaced in time instead
+// (table.seconds, ending where it begins) and, in place of a tempo, phases: [[until (seconds into the rep), label], ...]; table.rep = seconds a rep.
 import * as THREE from 'three';
-import { repLength, repDepth, sampleRep } from '../core/motion.js';
+import { repLength, repDepth, sampleRep, sampleLoop } from '../core/motion.js';
 import { BAR } from '../core/props-barbell.js';
 import { handGrip } from '../core/hand-grip.js';
 const CURL = 0.55;
@@ -14,13 +16,14 @@ export function makeBar(material, plates) {
   return g;
 }
 const NONE = /^$/;   // the bar is held, so nothing may count as leaning on it
-export function standingLift({ table, tempo, plates, load, gripName = 'bar28', ...ex }) {
+export function standingLift({ table, tempo, phases, plates, load, gripName = 'bar28', ...ex }) {
   const plateEnd = BAR.inner + 0.032 + plates.reduce((a, [, t]) => a + t + 0.001, 0), plateMid = (BAR.inner + 0.032 + plateEnd) / 2, plateR = Math.max(...plates.map(p => p[0]));
   const GRIP = handGrip(gripName);
   return {
-    curl: CURL, grip: GRIP, length: repLength(tempo), tempo, ...ex,
+    curl: CURL, grip: GRIP, length: table.seconds ?? repLength(tempo), tempo, ...ex,
     create(rig, material) {
-      const bar = makeBar(material, plates), frameAt = t => { const d = repDepth(tempo, t); return { ...sampleRep(table.frames, d.p, ['bar']), phase: d.phase }; };
+      const bar = makeBar(material, plates), label = t => { const at = ((t % table.seconds) + table.seconds) % table.seconds % (table.rep ?? table.seconds); return (phases.find(([end]) => at <= end) ?? phases.at(-1))[1]; };
+      const frameAt = table.seconds ? t => ({ ...sampleLoop(table.frames, table.seconds, t, ['bar']), phase: label(t) }) : t => { const d = repDepth(tempo, t); return { ...sampleRep(table.frames, d.p, ['bar']), phase: d.phase }; };
       const side = (s, x) => new THREE.Vector3(s * x, 0, 0).add(bar.position);
       return {
         attached: [], placed: [bar], bar, table, plateR,
