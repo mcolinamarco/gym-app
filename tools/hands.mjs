@@ -74,10 +74,11 @@ export function handChecks(rig, inst, id) {
 // (judgement) sits between the re-smoothed reps (at most 7.7) and the versions that looked clunky (13 to 22)
 export const KINK = 8;
 export function kinks(rig, inst, ex, pt = n => rig.bones[rig.bi[n]].getWorldPosition(new V())) {
-  if (!ex.tempo) return []; const K = 41, out = [], path = {}, [a, b] = ex.tempo, ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  if (!ex.tempo) return []; const K = ex.sweep ? 81 : 41, // `sweep`: the phase runs from one side through the middle to the other, so it is two movements long
+    out = [], path = {}, [a, b] = ex.tempo, ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   for (let k = 0; k < K; k++) { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; ease(m) < k / (K - 1) ? lo = m : hi = m; } inst.update(a[1] + b[1] * Math.min(0.9999999, Math.max(1e-7, lo)));
     for (const n of ['chest', 'forearmL', 'forearmR', 'handL', 'handR', 'shinL', 'shinR']) (path[n] ??= []).push(new V().copy(pt(n))); }
-  for (const [n, p] of Object.entries(path)) { let m = 0; for (let k = 2; k < K; k++) m = Math.max(m, p[k].clone().add(p[k - 2]).addScaledVector(p[k - 1], -2).length() * (K - 1) ** 2); out.push([n, m]); }
+  for (const [n, p] of Object.entries(path)) { let m = 0; for (let k = 2; k < K; k++) m = Math.max(m, p[k].clone().add(p[k - 2]).addScaledVector(p[k - 1], -2).length() * 1600); out.push([n, m]); }
   return out;
 }
 // "name worst value (n poses)" for a list of faults

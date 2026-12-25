@@ -93,4 +93,10 @@ export const EXERCISES = [
   { id: 'leg-press-calf-raise', name: 'Leg press calf raise', style: '45-degree sled', load: () => import('./leg-press-calf-raise/exercise.js') },
   { id: 'bodyweight-squat', name: 'Bodyweight squat', style: 'Arms reaching forward', load: () => import('./bodyweight-squat/exercise.js') },
   { id: 'nordic-hamstring-curl', name: 'Nordic hamstring curl', style: 'Ankles under a roller', load: () => import('./nordic-hamstring-curl/exercise.js') },
+  { id: 'russian-twist', name: 'Russian twist', style: 'Weight plate, feet off the floor', load: () => import('./russian-twist/exercise.js') },
+  { id: 'ab-wheel-rollout', name: 'Ab wheel rollout', style: 'From the knees', load: () => import('./ab-wheel-rollout/exercise.js') },
+  { id: 'sit-up', name: 'Sit-up', style: 'Feet held, hands at the temples', load: () => import('./sit-up/exercise.js') },
+  { id: 'side-plank', name: 'Side plank', style: 'On the right forearm, legs straight', load: () => import('./side-plank/exercise.js') },
+  { id: 'dead-bug', name: 'Dead bug', style: 'Alternating sides', load: () => import('./dead-bug/exercise.js') },
+  { id: 'bird-dog', name: 'Bird dog', style: 'Alternating sides', load: () => import('./bird-dog/exercise.js') },
 ];
