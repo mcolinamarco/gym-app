@@ -83,4 +83,10 @@ export const EXERCISES = [
   { id: 'ez-bar-curl', name: 'EZ-bar curl', style: 'Standing', load: () => import('./ez-bar-curl/exercise.js') },
   { id: 'barbell-shrug', name: 'Barbell shrug', style: 'Standing', load: () => import('./barbell-shrug/exercise.js') },
   { id: 'upright-row', name: 'Upright row', style: 'Barbell, elbows to shoulder height', load: () => import('./upright-row/exercise.js') },
+  { id: 'pendlay-row', name: 'Pendlay row', style: 'Barbell, from the floor each rep', load: () => import('./pendlay-row/exercise.js') },
+  { id: 'good-morning', name: 'Good morning', style: 'Barbell on the upper back', load: () => import('./good-morning/exercise.js') },
+  { id: 'push-press', name: 'Push press', style: 'Barbell, legs start the press', load: () => import('./push-press/exercise.js') },
+  { id: 'rack-pull', name: 'Rack pull', style: 'Barbell, from just below the knee', load: () => import('./rack-pull/exercise.js') },
+  { id: 'barbell-lunge', name: 'Barbell lunge', style: 'Forward, alternating legs', load: () => import('./barbell-lunge/exercise.js') },
+  { id: 'reverse-curl', name: 'Reverse curl', style: 'Straight bar, palms down', load: () => import('./reverse-curl/exercise.js') },
 ];

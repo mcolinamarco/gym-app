@@ -1,13 +1,14 @@
 // Builds the review page of one batch of squat and hinge exercises: the app's own code, a picker, and close-up views of each hand.
-// Usage: node tools/squat-hinge/build-preview.mjs <output folder> [26-50 | 51-75]
+// Usage: node tools/squat-hinge/build-preview.mjs <output folder> [26-50 | 51-75 | 76-100-barbell]
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), out = process.argv[2]; if (!out) throw new Error('usage: node tools/squat-hinge/build-preview.mjs <output folder>');
 const SETS = { '26-50': { ids: ['hip-thrust', 'stiff-legged-deadlift', 'walking-lunge', 'front-squat', 'goblet-squat'], names: 'hip thrust, stiff-legged deadlift, walking lunge, front squat, goblet squat', title: 'Squat and hinge preview', count: 'five' },
-  '51-75': { ids: ['smith-squat', 'sumo-deadlift', 'back-extension', 'glute-bridge', 'step-up', 'reverse-lunge'], names: 'Smith machine squat, sumo deadlift, back extension, glute bridge, step-up, reverse lunge', title: 'Squat, deadlift and glute preview', count: 'six' } };
+  '51-75': { ids: ['smith-squat', 'sumo-deadlift', 'back-extension', 'glute-bridge', 'step-up', 'reverse-lunge'], names: 'Smith machine squat, sumo deadlift, back extension, glute bridge, step-up, reverse lunge', title: 'Squat, deadlift and glute preview', count: 'six' },
+  '76-100-barbell': { ids: ['pendlay-row', 'good-morning', 'push-press', 'rack-pull', 'barbell-lunge', 'reverse-curl'], names: 'Pendlay row, good morning, push press, rack pull, barbell lunge, reverse curl', title: 'Barbell lifts preview, 76-100', count: 'six' } };
 const SET = SETS[process.argv[3] ?? '26-50'], KEEP = SET.ids;
 fs.mkdirSync(out, { recursive: true }); for (const d of ['src', 'vendor']) fs.cpSync(path.join(root, d), path.join(out, d), { recursive: true });
 let h = fs.readFileSync(path.join(root, 'exercise.html'), 'utf8'); const put = (a, b) => { if (!h.includes(a)) throw new Error('exercise.html changed: ' + a); h = h.replace(a, () => b); };
-put('<title>Exercise</title>', `<title>${SET.title}</title>\n<meta name="claude:search" content="Interactive 3D preview of ${SET.count} squat and hinge exercises (${SET.names}) on an anatomical figure. Pick an exercise, play or scrub the rep, rotate the figure, and switch to a close-up of either hand. Dark page, orange muscle shading.">`);
+put('<title>Exercise</title>', `<title>${SET.title}</title>\n<meta name="claude:search" content="Interactive 3D preview of ${SET.count} exercises (${SET.names}) on an anatomical figure. Pick an exercise, play or scrub the rep, rotate the figure, and switch to a close-up of either hand. Dark page, orange muscle shading.">`);
 put('<link rel="icon" href="icon.svg" type="image/svg+xml">\n', '');
 put('</style>', '.pick{pointer-events:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;font:inherit;font-size:16px;margin:0 0 8px;max-width:100%}\n</style>');
 put('<a class="back" href="./">‹ All exercises</a>', '<select class="pick" id="pick" aria-label="Exercise"></select>');
@@ -32,7 +33,7 @@ function onFrame({ rig, ctl, cam }) {
     if (view) { const b = rig.bones[rig.bi['f21' + view]]; b.getWorldPosition(p); ctl.target.copy(p); ctl.minDistance = 0.25;
       rig.bones[rig.bi['hand' + view]].getWorldQuaternion(q); const palm = rig.palmNormal(view).applyQuaternion(q), thumb = rig.H[rig.bi['f21' + view]].clone().sub(rig.H[rig.bi['f51' + view]]).normalize().applyQuaternion(q);
       cam.position.copy(p).addScaledVector(thumb.multiplyScalar(0.8).addScaledVector(palm, -0.6).add(new THREE.Vector3(0, 0.25, 0)).normalize(), 0.55); cam.near = 0.05;
-      if (/front-squat|goblet/.test(pick.value)) cam.position.copy(p).add(new THREE.Vector3(Math.sign(p.x) * 0.1, 0.1, 0.55)); }   // from straight ahead: clear of the head and the plates
+      if (/front-squat|goblet|push-press/.test(pick.value)) cam.position.copy(p).add(new THREE.Vector3(Math.sign(p.x) * 0.1, 0.1, 0.55)); }   // from straight ahead: clear of the head and the plates
     else { cam.position.copy(home[0]); ctl.target.copy(home[1]); ctl.minDistance = home[2]; }
     cam.updateProjectionMatrix(); shown = view;
   }
