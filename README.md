@@ -81,3 +81,5 @@ npm run test:checks           # tests of the contact and balance rule itself
 ```
 npm run serve     # then open http://localhost:5173
 ```
+- `tools/solve-pullover.mjs`, `tools/solve-inverted-row.mjs` and `tools/solve-woodchop.mjs` make those three tables from measured angles;
+  `tools/fit-dumbbell.mjs dumbbell-front-raise` makes the front raise.

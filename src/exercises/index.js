@@ -99,4 +99,8 @@ export const EXERCISES = [
   { id: 'side-plank', name: 'Side plank', style: 'On the right forearm, legs straight', load: () => import('./side-plank/exercise.js') },
   { id: 'dead-bug', name: 'Dead bug', style: 'Alternating sides', load: () => import('./dead-bug/exercise.js') },
   { id: 'bird-dog', name: 'Bird dog', style: 'Alternating sides', load: () => import('./bird-dog/exercise.js') },
+  { id: 'dumbbell-front-raise', name: 'Dumbbell front raise', style: 'Standing, both arms', load: () => import('./dumbbell-front-raise/exercise.js') },
+  { id: 'dumbbell-pullover', name: 'Dumbbell pullover', style: 'Flat bench', load: () => import('./dumbbell-pullover/exercise.js') },
+  { id: 'inverted-row', name: 'Inverted row', style: 'Bar in a rack, legs straight', load: () => import('./inverted-row/exercise.js') },
+  { id: 'cable-woodchop', name: 'Cable woodchop', style: 'High to low, standing', load: () => import('./cable-woodchop/exercise.js') },
 ];
