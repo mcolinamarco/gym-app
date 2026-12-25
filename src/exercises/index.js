@@ -83,4 +83,10 @@ export const EXERCISES = [
   { id: 'ez-bar-curl', name: 'EZ-bar curl', style: 'Standing', load: () => import('./ez-bar-curl/exercise.js') },
   { id: 'barbell-shrug', name: 'Barbell shrug', style: 'Standing', load: () => import('./barbell-shrug/exercise.js') },
   { id: 'upright-row', name: 'Upright row', style: 'Barbell, elbows to shoulder height', load: () => import('./upright-row/exercise.js') },
+  { id: 'russian-twist', name: 'Russian twist', style: 'Weight plate, feet off the floor', load: () => import('./russian-twist/exercise.js') },
+  { id: 'ab-wheel-rollout', name: 'Ab wheel rollout', style: 'From the knees', load: () => import('./ab-wheel-rollout/exercise.js') },
+  { id: 'sit-up', name: 'Sit-up', style: 'Feet held, hands at the temples', load: () => import('./sit-up/exercise.js') },
+  { id: 'side-plank', name: 'Side plank', style: 'On the right forearm, legs straight', load: () => import('./side-plank/exercise.js') },
+  { id: 'dead-bug', name: 'Dead bug', style: 'Alternating sides', load: () => import('./dead-bug/exercise.js') },
+  { id: 'bird-dog', name: 'Bird dog', style: 'Alternating sides', load: () => import('./bird-dog/exercise.js') },
 ];
