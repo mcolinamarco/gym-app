@@ -83,4 +83,9 @@ export const EXERCISES = [
   { id: 'ez-bar-curl', name: 'EZ-bar curl', style: 'Standing', load: () => import('./ez-bar-curl/exercise.js') },
   { id: 'barbell-shrug', name: 'Barbell shrug', style: 'Standing', load: () => import('./barbell-shrug/exercise.js') },
   { id: 'upright-row', name: 'Upright row', style: 'Barbell, elbows to shoulder height', load: () => import('./upright-row/exercise.js') },
+  { id: 'kettlebell-swing', name: 'Kettlebell swing', style: 'Two hands, to chest height', load: () => import('./kettlebell-swing/exercise.js') },
+  { id: 'mountain-climber', name: 'Mountain climber', style: 'Fast, alternating legs', load: () => import('./mountain-climber/exercise.js') },
+  { id: 'box-jump', name: 'Box jump', style: 'Jump up, step down', load: () => import('./box-jump/exercise.js') },
+  { id: 'burpee', name: 'Burpee', style: 'Chest to floor, jump at the top', load: () => import('./burpee/exercise.js') },
+  { id: 'farmers-walk', name: "Farmer's walk", style: 'Two kettlebells', load: () => import('./farmers-walk/exercise.js') },
 ];

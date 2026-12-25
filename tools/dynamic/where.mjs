@@ -1,0 +1,5 @@
+// What touches what, and when, in a fast exercise. Usage: node tools/dynamic/where.mjs <exercise> [samples]
+import * as THREE from 'three'; import { Rig, decode } from '../../src/core/rig.js'; import { META, BODY } from '../../src/core/body_c.js'; import { check } from '../qa.mjs'; import { armAngles } from '../../src/core/anatomy.js';
+import { existsSync } from 'fs';
+const id = process.argv[2], n = +(process.argv[3] ?? 40), ex = (await import(`../../src/exercises/${id}/exercise.js`)).default, rig = new Rig(META, decode(META, BODY)); ex.prepareRig?.(rig); const inst = ex.create(rig, new THREE.MeshBasicMaterial()); globalThis.QA_DEBUG = true;
+for (let k = 0; k < n; k++) { const t = k / n * ex.length; globalThis.QA_HITS = {}; check(rig, inst.poseAt(t), ex.curl, ex.grip); const h = Object.entries(globalThis.QA_HITS).sort((a, b) => b[1][1] - a[1][1]).slice(0, 5).map(([k, v]) => `${k} ${v[0]}x${v[1]}mm`).join('  '); if (h) { const a = armAngles(rig, 'L'); console.log(t.toFixed(2), 'elbow', a.elbow.toFixed(0), 'forearm', a.forearm.toFixed(0), h); } }

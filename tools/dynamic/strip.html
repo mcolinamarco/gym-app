@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><title>wait</title><body style="margin:0"><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type=module>
+// A film strip of a fast exercise: evenly lit, one picture per moment. See strip.mjs.
+import * as THREE from 'three'; const q = new URLSearchParams(location.search), V = THREE.Vector3, num = k => q.get(k).split(',').map(Number);
+const { Rig, decode } = await import('/src/core/rig.js'), { META, BODY } = await import('/src/core/body_c.js'), { EXERCISES } = await import('/src/exercises/index.js');
+const ex = (await EXERCISES.find(e => e.id === q.get('ex')).load()).default, rig = new Rig(META, decode(META, BODY)); ex.prepareRig?.(rig);
+const inst = ex.create(rig, new THREE.MeshStandardMaterial({ color: 0x5588cc, side: THREE.DoubleSide })), S = new THREE.Scene(); S.background = new THREE.Color(0xffffff);
+S.add(rig.root); for (const o of inst.placed) S.add(o); rig.mesh.material = new THREE.MeshStandardMaterial({ color: 0xd9a58a, roughness: .75 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: 0xdddddd })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.001; S.add(floor);
+S.add(new THREE.AmbientLight(0xffffff, 1.1)); const L = new THREE.DirectionalLight(0xffffff, 2.5); S.add(L, L.target);
+const T = num('t'), dirs = q.get('dirs').split(';').map(d => new V(...d.split(',').map(Number)).normalize()), at = new V(...num('at')), size = +q.get('size'), cols = +q.get('cols'), [w, h] = num('px'), rows = Math.ceil(T.length / cols);
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }), H = h * rows * dirs.length; R.setSize(w * cols, H, false); R.setScissorTest(true);
+T.forEach((t, i) => { inst.update(t); S.updateMatrixWorld(true); dirs.forEach((d, j) => { const cam = new THREE.PerspectiveCamera(18, w / h, .05, 30), D = size / 2 / Math.tan(9 * Math.PI / 180), c = q.get('follow') ? rig.bones[rig.bi[q.get('follow')]].getWorldPosition(new V()).add(at) : at; cam.position.copy(c).addScaledVector(d, D); cam.lookAt(c); L.position.copy(cam.position).add(new V(0, D * .5, 0)); L.target.position.copy(c); L.target.updateMatrixWorld();
+  const x = (i % cols) * w, y = H - (Math.floor(i / cols) * dirs.length + j + 1) * h; R.setViewport(x, y, w, h); R.setScissor(x, y, w, h); R.render(S, cam); }); });
+document.title = 'ok';
+</script>

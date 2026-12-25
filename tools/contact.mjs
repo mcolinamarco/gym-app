@@ -15,9 +15,13 @@
 //
 // Balance: the body is in balance if pushes from what it touches (never pulls, and within friction) plus its fixed
 // handles can cancel gravity and the loads, in force and in turning. Segment masses: de Leva 1996 (male).
-// This treats each pose as still; it says nothing about speed or about how hard the effort is.
+// This treats each pose as still; it says nothing about speed or about how hard the effort is. A fast exercise (swing, walk,
+// jump) returns moving: seconds from create(): then what it takes to speed up and slow every part of the body and the weights is
+// added to the forces (moving.mjs). In the air, where nothing touches, that means the body has to
+// follow a free fall. It is read at every frame of the table, and check.mjs looks at all of them.
 import * as THREE from 'three';
 import { gripMarker } from '../src/core/hand-grip.js';
+import { inertia, MOVING_OFF } from './moving.mjs';
 const V = THREE.Vector3, Q = THREE.Quaternion, vec = a => (a.isVector3 ? a.clone() : new V(...a));
 export const TOUCH = 0.004, DEEP = 0.001, OFF = 0.01, STEPS = [0.005, 0.01, 0.02, 0.03];
 const MASS = { trunk: .4346, headneck: .0694, upperarm: .0271, forearm: .0162, hand: .0061, thigh: .1416, shin: .0433, foot: .0137 };
@@ -61,14 +65,14 @@ export function pushOnly(cols, b) {
 
 // contacts: [{ p, n, mu, from }] pushes; holds: [{ p, from }] pull or push any way, on the handle's centre line: a hand
 // can't be relied on to twist a round bar, so a hanging body has to hang straight under it. Forces in body weights, turning in body weights x metres.
-export function balance({ com, loads = [], contacts, holds = [] }) {
+export function balance({ com, loads = [], contacts, holds = [], push = [0, 0, 0], turn = [0, 0, 0], off = OFF }) { // push, turn: forces and turning that act on no particular point (moving.mjs)
   const cols = [], from = [], col = (f, p, name) => { const t = p.clone().sub(com).cross(f); cols.push([f.x, f.y, f.z, t.x, t.y, t.z]); from.push([name, f]); };
   for (const c of contacts) { const a = Math.abs(c.n.x) < 0.8 ? new V(1, 0, 0) : new V(0, 0, 1), t1 = a.cross(c.n).normalize(), t2 = c.n.clone().cross(t1); for (let k = 0; k < 6; k++) col(c.n.clone().addScaledVector(t1, c.mu * Math.cos(k * Math.PI / 3)).addScaledVector(t2, c.mu * Math.sin(k * Math.PI / 3)), c.p, c.from); }
   for (const h of holds) for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) col(new V(...d), h.p, h.from);
-  const F = new V(0, -1, 0), T = new V(); for (const l of loads) { const f = vec(l.f); F.add(f); T.add(vec(l.p).sub(com).cross(f)); }
+  const F = new V(0, -1, 0).add(vec(push)), T = vec(turn); for (const l of loads) { const f = vec(l.f); F.add(f); T.add(vec(l.p).sub(com).cross(f)); }
   const need = shift => { const t = T.clone().add(shift.clone().cross(new V(0, -1, 0))); return [-F.x, -F.y, -F.z, -t.x, -t.y, -t.z]; };
-  const s = pushOnly(cols, need(new V())), carried = {}; s.x.forEach((v, i) => { if (v) { const c = (carried[from[i][0]] ??= new V()); c.addScaledVector(from[i][1], v); } });
-  return { miss: s.miss, carried, holds: s.miss < OFF, room: () => { let m = 0; for (const d of STEPS) { if (![[d, 0], [-d, 0], [0, d], [0, -d]].every(([x, z]) => pushOnly(cols, need(new V(x, 0, z))).miss < OFF * 0.1 + s.miss)) break; m = d; } return m; } };
+  const want = need(new V()), s = pushOnly(cols, want), carried = {}, missing = want.map((v, i) => v - s.x.reduce((a, x, j) => x ? a + x * cols[j][i] : a, 0)); s.x.forEach((v, i) => { if (v) { const c = (carried[from[i][0]] ??= new V()); c.addScaledVector(from[i][1], v); } });
+  return { miss: s.miss, missing, carried, holds: s.miss < off, room: () => { let m = 0; for (const d of STEPS) { if (![[d, 0], [-d, 0], [0, d], [0, -d]].every(([x, z]) => pushOnly(cols, need(new V(x, 0, z))).miss < OFF * 0.1 + s.miss)) break; m = d; } return m; } };
 }
 
 // at most n points of a contact patch, spread out so its corners are always among them
@@ -77,7 +81,7 @@ function spread(list, n = 14) { if (list.length <= n) return list; const c = lis
 export function contactCheck(rig, inst) {
   if (!inst.supports) throw new Error('a new exercise needs supports() (see tools/contact.mjs)');
   const w = bodyMass(rig), nv = rig.d.nv, hand = Uint8Array.from({ length: nv }, (_, i) => +/^(hand|f\d\d)/.test(rig.names[rig.dom[i]])), marks = {};
-  return P => {
+  return (P, t) => {
     const out = { problems: 0, faults: [] }, say = (k, v) => { out.problems++; out.faults.push([k, v]); }, contacts = [], q = new V();
     for (const s of inst.supports()) { const d = surface(s), list = []; let deep = 0;
       for (let i = 0; i < nv; i++) { const r = d(q.fromArray(P, i * 3)); if (!r) continue; if (r[0] < -DEEP && s.solid !== false) deep = Math.min(deep, r[0]); if (r[0] < TOUCH && r[0] > -0.03 && (!s.parts || s.parts.test(rig.names[rig.dom[i]]))) list.push({ p: q.clone(), n: r[1].clone(), mu: s.mu ?? 0.5, from: s.name }); }
@@ -88,8 +92,10 @@ export function contactCheck(rig, inst) {
         if (h.fixed) { const on = p.clone().addScaledVector(a, t); for (const z of [-0.035, 0.035]) holds.push({ p: on.clone().addScaledVector(a, z), from: `${k} hand` }); } }
       else if (h.fixed) throw new Error('a fixed handle needs its grip name');
       let deep = 0; for (let i = 0; i < nv; i++) { if (hand[i]) continue; const [r, t] = at(q.fromArray(P, i * 3)); if (r < h.r - DEEP && Math.abs(t) < (h.length ?? 0.09)) deep = Math.min(deep, r - h.r); } if (deep) say(`body inside the ${k} handle (mm)`, deep * 1000); }
-    const com = centreOfMass(P, w), b = balance({ com, loads: inst.loads ? inst.loads() : [], contacts, holds });
-    out.com = com; out.miss = b.miss; out.carried = b.carried; out.room = b.holds ? b.room() : 0; if (!b.holds) say('out of balance (% of body weight)', b.miss * 100);
+    const com = centreOfMass(P, w), loads = inst.loads ? inst.loads() : [];
+    if (inst.moving && Math.abs(t / inst.moving - Math.round(t / inst.moving)) > 0.01) return Object.assign(out, { com, miss: 0, carried: {}, room: 0, moving: true }); // between two frames there is no acceleration of its own to read
+    const b = balance({ com, loads, contacts, holds, ...(inst.moving ? { ...inertia(rig, inst, P, t, w, com, loads), off: MOVING_OFF } : {}) });
+    out.com = com; out.miss = b.miss; out.carried = b.carried; out.room = b.holds && !inst.moving ? b.room() : 0; out.moving = !!inst.moving; if (!b.holds) say('out of balance (% of body weight)', b.miss * 100);
     return out;
   };
 }
@@ -97,5 +103,5 @@ export function contactCheck(rig, inst) {
 export function contactLine(S) {
   const m = {}; for (const x of S) for (const [k, v] of x.faults) { const e = (m[k] ??= [0, 0]); e[0]++; if (Math.abs(v) > Math.abs(e[1])) e[1] = v; }
   const f = Object.entries(m).map(([k, [n, v]]) => `${k} ${+v.toFixed(1)} (${n} poses)`), grip = Math.max(...S.map(x => x.gripOff || 0)), room = Math.min(...S.map(x => x.room));
-  return [f.length ? f.join(', ') : 'contacts sound and balanced in every pose', `balance room at least ${(room * 1000).toFixed(0)}${room >= STEPS.at(-1) ? '+' : ''} mm`, ...(grip ? [`grip centre max ${(grip * 1000).toFixed(1)} mm off the handle axis`] : [])].join(' | ');
+  return [f.length ? f.join(', ') : 'contacts sound and balanced in every pose', S[0].moving ? `movement included: forces and turning fit what the body touches within ${(Math.max(...S.map(x => x.miss)) * 100).toFixed(1)}% of body weight` : `balance room at least ${(room * 1000).toFixed(0)}${room >= STEPS.at(-1) ? '+' : ''} mm`, ...(grip ? [`grip centre max ${(grip * 1000).toFixed(1)} mm off the handle axis`] : [])].join(' | ');
 }

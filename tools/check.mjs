@@ -174,8 +174,9 @@ for (const entry of EXERCISES) {
   const ownFile = new URL(`../src/exercises/${ex.id}/check.mjs`, import.meta.url), own = shared && existsSync(ownFile) ? (await import(ownFile)).extra : null;
   const hands = handChecks(rig, inst, ex.id), faults = [];
   let bad = 0, self = 0, dbIn = 0, dbFloor = 9, floor = 9; const S = [];
-  for (let j = 0; j < N; j++) {
-    const t = j / N * ex.length, pose = inst.poseAt(t);
+  const poses = inst.moving ? 2 * Math.round(ex.length / inst.moving) : N; // a fast exercise: every frame of its table and the pose halfway to the next
+  for (let j = 0; j < poses; j++) {
+    const t = j / poses * ex.length, pose = inst.poseAt(t);
     // self-clipping and dumbbells (the check poses the rig itself, at the origin)
     let n = 0; const dbs = inst.dumbbells ? Object.entries(inst.dumbbells) : [[null, null]];
     for (const [s, db] of dbs) { const q = check(rig, pose, ex.curl, ex.grip, db, s || 'R');
@@ -183,11 +184,11 @@ for (const entry of EXERCISES) {
       if (q.dumbbell) { dbIn += q.dumbbell.bodyVertsInside; n += q.dumbbell.bodyVertsInside; dbFloor = Math.min(dbFloor, q.dumbbell.clearanceAboveFloorCm); } }
     // world position as shown on the page
     inst.update(t); const P = rig.skinned(); let my = 9; for (let i = 1; i < P.length; i += 3) my = Math.min(my, P[i]); floor = Math.min(floor, my);
-    const x = shared ? shared(P) : EXTRA[kind](rig, inst, P, W, t, ctx); if (own) for (const f of own(rig, inst, P, t)) { x.faults.push(f); x.problems++; } n += x.problems; if (my < -0.001) n++;
+    const x = shared ? shared(P, t) : EXTRA[kind](rig, inst, P, W, t, ctx); if (own) for (const f of own(rig, inst, P, t)) { x.faults.push(f); x.problems++; } n += x.problems; if (my < -0.001) n++;
     const h = [...hands(P), ...legFaults(rig)]; if (j % 4 === 0) h.push(...shoulderFaults(rig, P)); faults.push(...h); n += h.length;
     S.push(x); if (n) { bad++; if (bad <= 3) console.log('   problem at', t.toFixed(3) + 's', JSON.stringify(x.faults ?? x)); }
   }
-  const line = [`${ex.id}: ${N} poses, poses with a problem: ${bad}`, `self-clipping verts ${self}`];
+  const line = [`${ex.id}: ${poses} poses, poses with a problem: ${bad}`, `self-clipping verts ${self}`];
   if (inst.dumbbells) line.push(`body inside dumbbells ${dbIn}`, `dumbbell lowest ${dbFloor} cm above floor`);
   line.push(`lowest body point ${(floor * 1000).toFixed(1)} mm`);
   if (shared) line.push(contactLine(S));
