@@ -83,4 +83,8 @@ export const EXERCISES = [
   { id: 'ez-bar-curl', name: 'EZ-bar curl', style: 'Standing', load: () => import('./ez-bar-curl/exercise.js') },
   { id: 'barbell-shrug', name: 'Barbell shrug', style: 'Standing', load: () => import('./barbell-shrug/exercise.js') },
   { id: 'upright-row', name: 'Upright row', style: 'Barbell, elbows to shoulder height', load: () => import('./upright-row/exercise.js') },
+  { id: 'machine-calf-raise', name: 'Machine calf raise', style: 'Standing, both legs', load: () => import('./machine-calf-raise/exercise.js') },
+  { id: 'leg-press-calf-raise', name: 'Leg press calf raise', style: '45-degree sled', load: () => import('./leg-press-calf-raise/exercise.js') },
+  { id: 'bodyweight-squat', name: 'Bodyweight squat', style: 'Arms reaching forward', load: () => import('./bodyweight-squat/exercise.js') },
+  { id: 'nordic-hamstring-curl', name: 'Nordic hamstring curl', style: 'Ankles under a roller', load: () => import('./nordic-hamstring-curl/exercise.js') },
 ];
