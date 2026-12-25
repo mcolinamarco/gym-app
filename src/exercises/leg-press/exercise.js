@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { makeCreate, beam, box, handles, pad, rod, repLength } from '../leg-machines.js';
 import { T } from './table.js';
 import { M } from './measured.js';
-const V = THREE.Vector3, FEET = -0.07; // the plate sits low so the feet land above its middle, as in the video
-export function build(mat, T) {
+const V = THREE.Vector3;
+export function build(mat, T, rig, FEET = -0.07) { // FEET: where the plate's middle is from the feet; it sits low so the feet land above its middle, as in the video
   const g = new THREE.Group(), sled = new THREE.Group(), [seat, back] = T.pads, n = new V(...T.sole.n), dir = new V(...T.sole.dir), c = new V(...T.sole.c), up = new V().crossVectors(new V(1, 0, 0), n), travel = -T.frames.at(-1).slide[0];
   pad(g, mat, seat); pad(g, mat, back);
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.02, 0.46), mat); plate.position.copy(c).addScaledVector(n, -0.0106).addScaledVector(up, FEET); plate.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V(1, 0, 0), n, up)); sled.add(plate);

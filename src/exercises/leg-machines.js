@@ -35,7 +35,7 @@ export function makeCreate(spec) {
         { name: 'floor', plane: { p: [0, 0, 0], n: [0, 1, 0] } },
         ...T.pads.map(p => ({ name: p.name, need: true, box: { c: p.c, half: p.half, q: padTurn(p).toArray() } })),
         ...Object.keys(T.rollers).map(k => ({ name: k, need: true, cyl: { p: now[k], a: [1, 0, 0], r: T.rollers[k].r, half: T.rollers[k].half } })),
-        ...(T.sole ? [{ name: 'foot plate', need: true, parts: /^(foot|toes)/, plane: { p: v(T.sole.c).addScaledVector(v(T.sole.dir), now.slide[0]).toArray(), n: T.sole.n } }] : []),
+        ...(T.sole?.box ? [{ name: 'foot plate', need: true, box: { ...T.sole.box, c: v(T.sole.box.c).addScaledVector(v(T.sole.dir), now.slide[0]).toArray() } }] : T.sole ? [{ name: 'foot plate', need: true, parts: /^(foot|toes)/, plane: { p: v(T.sole.c).addScaledVector(v(T.sole.dir), now.slide[0]).toArray(), n: T.sole.n } }] : []),
       ],
       loads: () => spec.loads ? spec.loads(now, T) : [],
       handles: s => ({ p: T.handle[s].p, a: T.handle[s].a, r: 0.0145, grip: spec.grip, fixed: true, length: 0.075 }),

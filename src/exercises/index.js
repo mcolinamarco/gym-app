@@ -89,4 +89,8 @@ export const EXERCISES = [
   { id: 'rack-pull', name: 'Rack pull', style: 'Barbell, from just below the knee', load: () => import('./rack-pull/exercise.js') },
   { id: 'barbell-lunge', name: 'Barbell lunge', style: 'Forward, alternating legs', load: () => import('./barbell-lunge/exercise.js') },
   { id: 'reverse-curl', name: 'Reverse curl', style: 'Straight bar, palms down', load: () => import('./reverse-curl/exercise.js') },
+  { id: 'machine-calf-raise', name: 'Machine calf raise', style: 'Standing, both legs', load: () => import('./machine-calf-raise/exercise.js') },
+  { id: 'leg-press-calf-raise', name: 'Leg press calf raise', style: '45-degree sled', load: () => import('./leg-press-calf-raise/exercise.js') },
+  { id: 'bodyweight-squat', name: 'Bodyweight squat', style: 'Arms reaching forward', load: () => import('./bodyweight-squat/exercise.js') },
+  { id: 'nordic-hamstring-curl', name: 'Nordic hamstring curl', style: 'Ankles under a roller', load: () => import('./nordic-hamstring-curl/exercise.js') },
 ];

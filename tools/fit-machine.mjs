@@ -62,7 +62,17 @@ function solve(f, p0) {
 // ---- 1. angles through the rep; a press gets them from the feet sliding along the rail ----
 const l1 = H('shinL').distanceTo(H('thighL')), l2 = H('footL').distanceTo(H('shinL'));
 let angles = [], root = new V(), rail = null, settle = Array.from({ length: K }, () => new V());
-if (M.press) {
+let ball = null;
+if (M.calf) {
+  // a calf raise on the sled: the balls of the feet stay on one spot of the plate, the heel turns about them and the sled slides by what that takes.
+  // pitch: heel off the plate in degrees (- = below it); knee: bend at the start and the end; the hip follows from the feet staying on the rail's line
+  const c = M.calf, flat = -(90 + c.plate), dir = new V(0, Math.sin(c.rail * R), Math.cos(c.rail * R)), n = new V(0, -Math.sin(c.plate * R), -Math.cos(c.plate * R)), lift = Array(K).fill(0), slides = [], at = (k, hip) => { const u = k / (K - 1), pitch = c.pitch[0] + (c.pitch[1] - c.pitch[0]) * u, knee = c.knee[0] + (c.knee[1] - c.knee[0]) * u; return { ...M.start, hip, knee, ankle: M.start.trunk - hip + knee - flat - pitch, toes: pitch }; };
+  const joint = a => { show(legPose(a), root); return world('toesL'); }, B0 = joint(at(0, M.start.hip)), t = new V().crossVectors(X, n), foot = [...Array(nv).keys()].filter(i => /^(foot|toes)L$/.test(name(i))); let base = null;
+  for (let it = 0; it < 4; it++) for (let k = 0; k < K; k++) { let p = [M.start.hip * R, slides[k] ?? 0];
+    p = solve(q => { const e = joint(at(k, q[0] / R)).sub(B0).addScaledVector(dir, -q[1]).addScaledVector(n, -lift[k]); return [e.y * 1e4, e.z * 1e4]; }, p).p; angles[k] = at(k, p[0] / R); slides[k] = p[1];
+    const j = joint(angles[k]), P = rig.skinned(); let lo = 9; for (const i of foot) { const q = new V(0, P[i * 3 + 1], P[i * 3 + 2]).sub(j); if (q.dot(t) > -c.edge) lo = Math.min(lo, q.dot(n)); } base ??= lo; lift[k] = base - lo; } // skin height under the ball changes a little as it rolls
+  rail = { dir, travel: slides[0] - slides[K - 1], slides: slides.map(x => -x) }; ball = { at: B0, low: base, n, t };
+} else if (M.press) {
   // the feet: hold the plate angle; the ankle joint slides in a straight line from the start to the bottom pose
   const at = a => { show(legPose(a), root); return { ank: world('footL'), hip: world('thighL'), q: rig.bones[rig.bi.footL].getWorldQuaternion(new Q()) }; };
   const A = at(M.start), dir = new V(0, Math.sin(M.press.rail * R), Math.cos(M.press.rail * R)); // away from the body, up the rail
@@ -117,7 +127,9 @@ frames.forEach((f, n) => { if (n && !settle[n].length()) { for (const s of ['L',
 const round = x => typeof x === 'number' ? +x.toFixed(5) : x?.isVector3 ? round(x.toArray()) : Array.isArray(x) ? x.map(round) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, round(v)])) : x;
 frames.forEach((f, k) => { f.root = root.clone().add(settle[k]); f.leg = [angles[k].hip, angles[k].knee, angles[k].ankle]; for (const key in rollers) f[key] = move(rollers[key].path[k]); if (rail) f.slide = [-rail.slides[k]]; });
 show(frames[0].pose, root); let sole = null;
-if (rail) { // the plate lies against the soles
+if (ball) { const { n, t } = ball, half = [0.31, 0.01, 0.23], c = move(ball.at).setX(0).addScaledVector(n, ball.low - 0.0006); // the plate starts just behind the balls of the feet, so the heels hang free
+  sole = { c, n, dir: rail.dir, feet: half[2] - M.calf.edge, box: { c: c.clone().addScaledVector(n, -half[1]).addScaledVector(t, half[2] - M.calf.edge), half, q: new Q().setFromRotationMatrix(new M4().makeBasis(X, n, t)).toArray() } }; }
+else if (rail) { // the plate lies against the soles
   const P = rig.skinned(), n = new V(0, -Math.sin(M.press.plate * R), -Math.cos(M.press.plate * R)); let lo = 9, pts = []; for (let i = 0; i < nv; i++) if (/^(foot|toes)/.test(name(i))) { const q = new V(0, P[i * 3 + 1], P[i * 3 + 2]); lo = Math.min(lo, q.dot(n)); pts.push(q); }
   const c = pts.filter(q => q.dot(n) < lo + 0.02).reduce((a, q) => a.add(q), new V()).divideScalar(pts.filter(q => q.dot(n) < lo + 0.02).length); c.addScaledVector(n, lo + 0.0006 - c.dot(n)); sole = { c, n, dir: rail.dir }; }
 Object.assign(out, { pads: pads.map(p => ({ name: p.name, c: move(p.c), half: p.half, n: p.n, t: p.t })), rollers: Object.fromEntries(Object.entries(rollers).map(([k, r]) => [k, { r: r.r, half: r.half }])), knee: move(J0.knee), hip: move(J0.hip), handle, sole, frames });
