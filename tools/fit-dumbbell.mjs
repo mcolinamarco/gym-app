@@ -46,6 +46,14 @@ export const FIT = {
       const arm = { up: u, fwd: f, to: [mix(-1, 0, k), 0, mix(0.35, 1, k)], bend: bend(p), palm: new V(-0.8, 0, -0.6).lerp(new V(...armDir(u - 90, f).toArray()), k).toArray() };
       return { trunk: {}, pelvis: [0, s.pelvisY, -0.057], feet: s.feet, arms: { L: arm, R: arm } }; };
   })() },
+  // front raise: ahead = upper arm forward of straight down, measured 3 to 100 or more; stopped where the hands are level with the shoulders (judgement).
+  // The body sways back a little as the weights go forward, as in the side view.
+  'dumbbell-front-raise': { name: 'FRONT', prepareRig: rig => rig.smooth.from(45, 80), frame: (() => {
+    const ahead = curve([[0, 12], [0.5, 46], [1, 84]]), out = curve([[0, 6], [0.5, 5], [1, 3]]), bend = curve([[0, 14], [0.5, 8], [1, 9]]), back = curve([[0, 0], [1, 1]]);
+    return p => { const s = stand({ x: 0.13 }), h = ahead(p), [u, f] = raised(Math.min(h, 89), out(p)), k = back(p), S = Math.sin(h * R), C = Math.cos(h * R);
+      const arm = { world: true, up: u, fwd: f, to: [-0.6, S, C], bend: bend(p), palm: [-0.1, -S, -C] };
+      return { trunk: { hips: { x: -2.5 * k * R }, neck: { x: 1 * k * R }, head: { x: 1.5 * k * R } }, pelvis: [0, s.pelvisY, -0.057 - 0.012 * k], feet: s.feet, arms: { L: arm, R: arm } }; };
+  })() },
   // both curls: ahead, out = how far the upper arm points ahead of and out from straight down, in degrees
   'hammer-curl': { name: 'HAMMER', frame: (() => {
     const ahead = curve([[0, 14], [0.5, 17], [1, 14]]), out = curve([[0, 10], [1, 11]]), bend = curve([[0, 18], [1, 110]]);

@@ -83,4 +83,8 @@ export const EXERCISES = [
   { id: 'ez-bar-curl', name: 'EZ-bar curl', style: 'Standing', load: () => import('./ez-bar-curl/exercise.js') },
   { id: 'barbell-shrug', name: 'Barbell shrug', style: 'Standing', load: () => import('./barbell-shrug/exercise.js') },
   { id: 'upright-row', name: 'Upright row', style: 'Barbell, elbows to shoulder height', load: () => import('./upright-row/exercise.js') },
+  { id: 'dumbbell-front-raise', name: 'Dumbbell front raise', style: 'Standing, both arms', load: () => import('./dumbbell-front-raise/exercise.js') },
+  { id: 'dumbbell-pullover', name: 'Dumbbell pullover', style: 'Flat bench', load: () => import('./dumbbell-pullover/exercise.js') },
+  { id: 'inverted-row', name: 'Inverted row', style: 'Bar in a rack, legs straight', load: () => import('./inverted-row/exercise.js') },
+  { id: 'cable-woodchop', name: 'Cable woodchop', style: 'High to low, standing', load: () => import('./cable-woodchop/exercise.js') },
 ];
