@@ -2,7 +2,7 @@
 // exercises that are already approved, right and deliberately wrong.   node --test tools/contact.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
 import { Rig, decode } from '../src/core/rig.js'; import { META, BODY } from '../src/core/body_c.js'; import { EXERCISES } from '../src/exercises/index.js';
-import { legFaults } from './legs.mjs'; import { balance, bodyMass, centreOfMass, contactCheck, surface, pushOnly } from './contact.mjs';
+import { legFaults } from './legs.mjs'; import { legTrunkFaults } from './leg-trunk.mjs'; import { balance, bodyMass, centreOfMass, contactCheck, surface, pushOnly } from './contact.mjs';
 const V = THREE.Vector3, up = new V(0, 1, 0), at = (x, y, z, n = up, from = 'floor', mu = 0.5) => ({ p: new V(x, y, z), n, mu, from });
 const patch = (x0, x1, y, z0, z1, from, mu) => [[x0, z0], [x0, z1], [x1, z0], [x1, z1]].map(([x, z]) => at(x, y, z, up, from, mu));
 const feet = patch(-0.15, 0.15, 0, -0.05, 0.2, 'feet'), bar = [-0.335, -0.265, 0.265, 0.335].map(x => ({ p: new V(x, 2.2, 0), from: 'hand' }));
@@ -33,3 +33,5 @@ test('a body sunk 2 cm into the floor and a hand off its handle are reported', a
 test('legs: a normal squat passes; a wrung thigh, a turned shin and a sideways knee are reported', () => { const rig = new Rig(META, decode(META, BODY)), f = p => { rig.apply(p); return legFaults(rig).map(x => x[0]).join(); };
   assert.equal(f({}), ''); assert.equal(f({ thighL: { x: -1.7, z: 0.5 }, thighR: { x: -1.7, z: -0.5 }, shinL: { x: 2 }, shinR: { x: 2 }, footL: { x: -0.4 }, footR: { x: -0.4 } }), '');
   assert.match(f({ thighL: { tw: Math.PI }, thighR: { tw: -Math.PI } }), /L hipTurn.*R hipTurn/); assert.match(f({ shinL: { x: 1.5, tw: 1.57 } }), /L kneeTurn/); assert.match(f({ shinR: { z: -0.4 } }), /R kneeSide/); });
+test('legs against the trunk: a deep squat is fine, the same squat folded 45 degrees further is not', async () => { const ex = (await EXERCISES.find(e => e.id === 'bodyweight-squat').load()).default, rig = new Rig(META, decode(META, BODY)); ex.prepareRig?.(rig); const inst = ex.create(rig, new THREE.MeshBasicMaterial()), p = inst.poseAt(0.5 * ex.length);
+  rig.apply(p, ex.curl, ex.grip); assert.deepEqual(legTrunkFaults(rig, rig.skinned()), []); for (const s of 'LR') p['thigh' + s] = { ...p['thigh' + s], x: p['thigh' + s].x - Math.PI / 4 }; rig.apply(p, ex.curl, ex.grip); assert(legTrunkFaults(rig, rig.skinned()).length >= 2); });

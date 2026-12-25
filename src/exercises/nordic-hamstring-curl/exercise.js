@@ -3,6 +3,7 @@
 // The roller holds the ankles down: it is the support that keeps the lean in balance. Pad and frame sizes are judgement.
 import * as THREE from 'three';
 import { sampleLoop } from '../../core/motion.js';
+import { blades } from '../../core/shoulder-blades.js';
 import { beam, box, rod, roller } from '../leg-machines.js';
 import { floorHand } from '../push-up/hand.js';
 import { FLOOR_HAND } from '../push-up/hand-data.js';
@@ -15,7 +16,7 @@ export default {
   legend: [['Hamstrings', 1], ['Glutes', .4], ['Lower back', .3]], weights: { hamL: 1, hamR: 1, gmaxL: .4, gmaxR: .4, erecL: .3, erecR: .3 },
   curl: CURL, length: T.seconds,
   camera: { pos: [3.7, 1.3, 2.4], target: [0, 0.55, 0.3], minDistance: 0.8, orbit: { r: 4.6, y: 1.1, cz: 0.3 } }, load: 'Body weight',
-  prepareRig(rig) { rig.smooth.from(15, 40); this.grip = handsOf(rig); }, // the clipping check reads the hand's shape from grip
+  prepareRig(rig) { rig.smooth.from(15, 40); blades(rig); rig.blades = T.blades; this.grip = handsOf(rig); }, // the clipping check reads the hand's shape from grip
   create(rig, mat) {
     const hands = handsOf(rig), g = new THREE.Group(), { top, z } = T.pad, r = T.roller, back = r.p[2] - 0.02, mid = (z[0] + z[1]) / 2, half = [0.22, top / 2, (z[1] - z[0]) / 2], roll = roller(mat, r.r, r.half); roll.position.set(...r.p);
     box(g, mat, half.map(h => h * 2), [0, top / 2, mid]).name = 'kneeling pad'; // frame: two posts beside the ankles carry the roller's axle

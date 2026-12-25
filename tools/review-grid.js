@@ -20,7 +20,7 @@ function measure(t) {
     for (const o of props) { o.updateMatrixWorld(true); box.setFromObject(o); if (box.isEmpty()) continue; const { min: a, max: b } = box; if (b.y - a.y > 1.9) continue;   // tall machine frames may run off the edge
       for (const x of [a.x, b.x]) for (const y of [a.y, b.y]) for (const z of [a.z, b.z]) pts.push([x, y, z]); }
   }
-  const [a, b] = [Math.min, Math.max].map(f => [0, 1, 2].map(i => f(...pts.map(q => q[i])))), lo = a[1], hi = b[1], tx = (a[0] + b[0]) / 2, tz = (a[2] + b[2]) / 2, c = ex.camera, r = Math.max(...pts.map(q => Math.hypot(q[0] - tx, q[2] - tz))) + 0.05;
+  const [a, b] = [Math.min, Math.max].map(f => [0, 1, 2].map(i => f(...pts.map(q => q[i])))), lo = a[1], hi = b[1], tx = (a[0] + b[0]) / 2, tz = (a[2] + b[2]) / 2, c = ex.camera, r = Math.max(...pts.map(q => Math.hypot(q[0] - tx, q[2] - tz))) + 0.14;
   t.fit = { lo: lo - 0.1, hi: hi + 0.14, r, tx, tz }; t.home = new THREE.Vector3(...c.pos).sub(new THREE.Vector3(...c.target));
 }
 function frame(t) {

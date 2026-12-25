@@ -12,6 +12,7 @@ import { handGrip, gripMarker, openHand } from '../src/core/hand-grip.js';
 import { legAngles } from './legs.mjs';
 import { floorHand } from '../src/exercises/push-up/hand.js';
 import { FLOOR_HAND } from '../src/exercises/push-up/hand-data.js';
+import { blades } from '../src/core/shoulder-blades.js';
 import { HAND as REACH_HAND } from '../src/exercises/plank/hand.js';
 const V = THREE.Vector3, Q = THREE.Quaternion, R = Math.PI / 180, D = 1 / R, X = new V(1, 0, 0), Y = new V(0, 1, 0), CLEAR = 0.0005, lerp = (a, b, t) => a + (b - a) * t, only = process.argv[2];
 const rig0 = new Rig(META, decode(META, BODY)), nv = rig0.d.nv, H = n => rig0.H[rig0.bi[n]], W = bodyMass(rig0), name = i => rig0.names[rig0.dom[i]], part = re => [...Array(nv).keys()].filter(i => re.test(name(i)));
@@ -67,7 +68,7 @@ if (!only || only === 'bodyweight-squat') {
 // ---- Nordic hamstring curl. E3 Rehab (9TemDaazL8A, first rep 1.9-6.9 s, side); knee width and the low anchor: PureGym (Wo746janD2E)
 // seconds from the start of the rep. thigh and trunk: lean forward from upright. plant: 0 = arm hanging, 1 = palm on the floor
 if (!only || only === 'nordic-hamstring-curl') {
-  const C = { T: 5, fps: 30, x: 0.113, knee: 0.165, ankle: 0.165, point: 52,
+  const C = { T: 5, fps: 30, x: 0.113, knee: 0.165, ankle: 0.165, point: 52, blades: -6, // blades: spread a little, as when the hands push the floor away (judgement; without it the shoulder skin dents at full reach)
     thigh: [[0, 2], [.3, 3], [.7, 9], [1.2, 15], [1.45, 23], [1.7, 34], [1.95, 56], [2.2, 76], [2.4, 80], [2.72, 80], [2.95, 50], [3.2, 19], [3.45, -6], [3.7, -22], [3.95, -23], [4.2, -14], [4.5, -2], [4.75, 2], [5, 2]],
     trunk: [[0, 5], [.3, 6], [.7, 12], [1.2, 21], [1.45, 29], [1.7, 40], [1.95, 63], [2.2, 81], [2.4, 85], [2.72, 85], [2.95, 85], [3.2, 85], [3.45, 82], [3.7, 73], [3.95, 46], [4.2, 19], [4.5, 6], [4.75, 5], [5, 5]],
     plant: [[0, 0], [1.2, 0], [1.4, .2], [1.65, .6], [1.9, .92], [2.08, 1], [3.02, 1], [3.35, .82], [3.7, .52], [3.95, .24], [4.3, 0], [5, 0]], hand: { x: 0.30, back: 0.13 } };
@@ -77,7 +78,7 @@ if (!only || only === 'nordic-hamstring-curl') {
   const top = 0.108, up = Array(N + 1).fill(0), pel = (th, tr, k) => { const y = C.knee - C.ankle + (up[k] ?? 0), hip = new V(C.x, C.ankle + y, Math.sqrt(L2 * L2 - y * y) - L2).add(new V(0, L1 * Math.cos(th * R), L1 * Math.sin(th * R))); return hip.sub(HIP.clone().applyAxisAngle(X, tr * R)).setX(0); };
   const shoulder = (th, tr, k) => H('upperarmL').clone().sub(H('hips')).applyAxisAngle(X, tr * R).add(pel(th, tr, k));
   const SOFT = 0.545, plantZ = shoulder(80, 85).z - C.hand.back, wristY = Array(N + 1).fill(0.05), hands = { L: floorHand(rig0, 'L', FLOOR_HAND), R: floorHand(rig0, 'R', FLOOR_HAND) }, hv = part(/^(hand|f\d\d)L$/), body = part(/^(chest|spine|hips|head|neck)$/), info = [], skins = [], shinV = part(/^(shin|thigh)L$/), heelV = part(/^(shin|foot)L$/), hipV = part(/^hips$/); let rep;
-  for (let it = 0; it < 5; it++) { info.length = 0; skins.length = 0; rep = solveRep({ K: N + 1, grip: hands, prepareRig: r => r.smooth.from(15, 40), frame(p) {
+  for (let it = 0; it < 5; it++) { info.length = 0; skins.length = 0; rep = solveRep({ K: N + 1, grip: hands, prepareRig: r => { r.smooth.from(15, 40); blades(r); r.blades = C.blades; }, frame(p) {
     const k = Math.round(p * N), t = p * C.T, th = F.th(t), tr = F.tr(t), w = F.pl(t), S = shoulder(th, tr, k), hang = S.clone().add(new V(0.055, -0.545, 0.05)), at = hang.lerp(new V(C.hand.x, wristY[k], plantZ), w), d = at.clone().sub(S), far = d.length(); if (far > SOFT) at.copy(S).addScaledVector(d, (SOFT + 0.03 * (1 - Math.exp((SOFT - far) / 0.03))) / far); // the arm nears straight without snapping
     const down = new V(FLOOR_HAND.down[0], ...FLOOR_HAND.down.slice(1)), fw = new V(...FLOOR_HAND.forward), v = Math.min(1, w / .85), u = v * v * (3 - 2 * v), bent = Math.min(1, Math.max(0, (tr - 60) / 24));
     const arm = m => ({ hand: { at: [m * at.x, at.y, at.z], palm: vec([-1, 0, 0]).lerp(new V(0, -1, 0), u).toArray(), fingers: vec([0.02, -1, 0.12]).lerp(new V(0.08, 0, 1), u).toArray(), down: [m * down.x, down.y, down.z], forward: [m * fw.x, fw.y, fw.z] }, elbow: [lerp(.25, .4, bent), lerp(0, .5, bent), -1] });
@@ -85,6 +86,6 @@ if (!only || only === 'nordic-hamstring-curl') {
       after(rig) { const P = rig.skinned(); skins.push(heelV.map(i => [P[i * 3 + 1], P[i * 3 + 2]])); const shin = lowest(P, shinV, (x, z) => z > -0.3 && z < 0.13); up[k] += top + CLEAR - shin; const hl = lowest(P, hv); if (w > 0.999 || hl < CLEAR) wristY[k] += (CLEAR - hl) / Math.max(w, .3); const l = legAngles(rig, 'L'); info.push({ t, th, tr, w, knee: l.knee, ankle: l.ankle, far, hand: lowest(P, hv), body: lowest(P, body), shin, butt: hipV.reduce((m, i) => Math.min(m, P[i * 3 + 2]), 9) }); } }; } }); }
   say('nordic-hamstring-curl', rep); console.table(info.filter((_, k) => k % 5 === 0).map(o => Object.fromEntries(Object.entries(o).map(([a, b]) => [a, +b.toFixed(3)]))));
   const rz = ankleAt(1).z + 0.075, r = 0.05, hts = skins.map(S => S.reduce((m, [y, z]) => Math.abs(z - rz) < r ? Math.max(m, y + Math.sqrt(r * r - (z - rz) ** 2)) : m, 0)), ry = Math.max(...hts);
-  write('nordic-hamstring-curl', { seconds: C.T, pad: { top, z: [-0.30, 0.13] }, roller: { p: [0, ry + 0.0003, rz], r, half: 0.27 } }, rep.frames.slice(0, -1));
+  write('nordic-hamstring-curl', { seconds: C.T, blades: C.blades, pad: { top, z: [-0.30, 0.13] }, roller: { p: [0, ry + 0.0003, rz], r, half: 0.27 } }, rep.frames.slice(0, -1));
   console.log('roller', ry.toFixed(3), rz.toFixed(3), 'gap under it up to', ((ry - Math.min(...hts)) * 1000).toFixed(1), 'mm, plantZ', plantZ.toFixed(3));
 }

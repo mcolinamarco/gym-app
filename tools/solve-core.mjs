@@ -91,9 +91,9 @@ const MAKE = {
   },
 
   'dead-bug'() {
-    const C = { thigh: [84, 174], shin: [-14, -2], arm: [104, 9], fore: [93, 0], still: [103, 92], plantar: 12, spread: 0, curl: 2, head: -91, wide: 13 };
+    const C = { thigh: [96, 174], shin: [-14, -2], arm: [103, 9], fore: [92, 0], still: [103, 92], plantar: 12, spread: 0, curl: 2, head: -91, wide: 13 };
     const K = kit(null, flatHands, [15, 40]), { S, rig } = K, N = 41, frames = [], back = K.ids(/^(hips|spine|chest|upperarm|neck)/), up = K.ids(/^(chest|upperarm)/), hp = K.ids(/^(hips|spine)$/), head = K.ids(/^head/); let last = null;
-    const legs = (pose, g) => { K.leg('R', pose, -(90 + C.thigh[0]), -(90 + C.shin[0]), C.plantar, C.spread); K.leg('L', pose, -(270 - lerp(...C.thigh, g)), -(90 + lerp(...C.shin, g)), C.plantar, C.spread); return pose; }, leg = p => 1 - (1 - p) ** 1.4;
+    const legs = (pose, g) => { K.leg('R', pose, -(270 - C.thigh[0]), -(90 + C.shin[0]), C.plantar, C.spread); K.leg('L', pose, -(270 - lerp(...C.thigh, g)), -(90 + lerp(...C.shin, g)), C.plantar, C.spread); return pose; }, leg = p => 1 - (1 - p) ** 1.4;
     let tilts = Array(N).fill(0), nods = Array(N).fill(25);
     const dir = a => new V(0, Math.sin(a * R), -Math.cos(a * R)); // from pointing at the head end (0) through straight up (90)
     const arms = (pose, p) => { let c = 0; for (const s of SIDES) { const u = dir(s === 'R' ? lerp(...C.arm, p) : C.still[0]), fo = dir(s === 'R' ? lerp(...C.fore, p) : C.still[1]); u.x = sg[s] * Math.sin(C.wide * R); const Sh = K.shoulder(s, u), E = Sh.clone().addScaledVector(u.normalize(), K.len.arm), W = E.clone().addScaledVector(fo, K.len.fore);

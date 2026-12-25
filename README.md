@@ -18,7 +18,7 @@ No build step: it is a static site.
 - `vendor/three/` is three.js 0.160.0, served from the site so it doesn't depend on a CDN.
 - `tools/check.mjs` re-checks every exercise using the exact poses the app shows:
   self-clipping, props, floor, balance, and arms and hands (`tools/hands.mjs`: joint ranges, elbows that only hinge,
-  legs that turn or bend sideways (`tools/legs.mjs`), fingers through the palm, thumb pad toward the handle, grip contact, kinks in the movement).
+  legs that turn or bend sideways (`tools/legs.mjs`), legs sinking into the trunk (`tools/leg-trunk.mjs`), fingers through the palm, thumb pad toward the handle, grip contact, kinks in the movement).
 - `tools/review.mjs` draws evenly lit close-ups of the body, arms and hands. Look at them before showing anyone:
   the page's dark style hides faults.
 

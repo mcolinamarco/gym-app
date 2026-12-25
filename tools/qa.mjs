@@ -40,7 +40,7 @@ export function check(rig, pose, curl, grip = {}, db = null, dbSide = 'R') {
 }
 // The nearest point can lie on an edge or a corner, where one face's own direction may call a point outside "inside" (two
 // thumbs side by side). There the directions of all faces that meet at that point count, weighted by their angle.
-function cornerNormal(g, p, own) {
+export function cornerNormal(g, p, own) {
   const ix = g.index.array, P = g.attributes.position.array, T = new THREE.Triangle(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), q = new THREE.Vector3(), n = new THREE.Vector3(), sum = new THREE.Vector3(), E = 1e-6;
   for (let t = 0; t < ix.length; t += 3) { A.fromArray(P, ix[t] * 3); if (A.distanceToSquared(p) > 0.01) continue; B.fromArray(P, ix[t + 1] * 3); C.fromArray(P, ix[t + 2] * 3); T.set(A, B, C); if (T.closestPointToPoint(p, q).distanceTo(p) > E) continue;
     const at = [[A, B, C], [B, C, A], [C, A, B]].find(([a]) => a.distanceTo(p) < E), w = at ? at[1].clone().sub(at[0]).angleTo(at[2].clone().sub(at[0])) : Math.PI; sum.addScaledVector(T.getNormal(n), w); }

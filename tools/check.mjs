@@ -1,5 +1,5 @@
 // Checks every exercise using the exact poses the app shows (same modules, same timing):
-// self-clipping, props (dumbbells, bench, barbell, plate), floor, balance, arms and hands (hands.mjs), shoulders (shoulders.mjs) and legs (legs.mjs).
+// self-clipping, props (dumbbells, bench, barbell, plate), floor, balance, arms and hands (hands.mjs), shoulders (shoulders.mjs), legs (legs.mjs) and legs against the trunk (leg-trunk.mjs).
 // Usage: npm run check            (all exercises)
 //        npm run check -- pogo-hops   (one exercise)
 // Optional: N=400 for more sample points (default 161 per loop).
@@ -16,6 +16,7 @@ import { check } from './qa.mjs';
 import { handChecks, kinks, KINK, summary } from './hands.mjs';
 import { shoulderFaults } from './shoulders.mjs';
 import { legFaults } from './legs.mjs';
+import { legTrunkFaults } from './leg-trunk.mjs';
 import { contactCheck, contactLine } from './contact.mjs';
 import { insideBigDB, WALL } from '../src/exercises/standing-calf-raise/props.js';
 const { EXERCISES } = await import('../src/exercises/index.js');
@@ -185,7 +186,7 @@ for (const entry of EXERCISES) {
     // world position as shown on the page
     inst.update(t); const P = rig.skinned(); let my = 9; for (let i = 1; i < P.length; i += 3) my = Math.min(my, P[i]); floor = Math.min(floor, my);
     const x = shared ? shared(P, t) : EXTRA[kind](rig, inst, P, W, t, ctx); if (own) for (const f of own(rig, inst, P, t)) { x.faults.push(f); x.problems++; } n += x.problems; if (my < -0.001) n++;
-    const h = [...hands(P), ...legFaults(rig)]; if (j % 4 === 0) h.push(...shoulderFaults(rig, P)); faults.push(...h); n += h.length;
+    const h = [...hands(P), ...legFaults(rig), ...legTrunkFaults(rig, P)]; if (j % 4 === 0) h.push(...shoulderFaults(rig, P)); faults.push(...h); n += h.length;
     S.push(x); if (n) { bad++; if (bad <= 3) console.log('   problem at', t.toFixed(3) + 's', JSON.stringify(x.faults ?? x)); }
   }
   const line = [`${ex.id}: ${poses} poses, poses with a problem: ${bad}`, `self-clipping verts ${self}`];
